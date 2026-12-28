@@ -1,0 +1,197 @@
+import hashlib
+import json
+import logging
+import sqlite3
+import uuid
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from langchain_core.language_models import BaseChatModel
+from pydantic import BaseModel, StringConstraints
+from qdrant_client import QdrantClient
+
+from app.answering import (
+    NOT_FOUND,
+    build_messages,
+    check_citations,
+    explain_error,
+    make_model,
+)
+from app.config import Settings
+from app.db import Database
+from app.indexing import index_document
+from app.parsing import PARSERS
+from app.retrieval import Models, SearchIndex
+
+log = logging.getLogger(__name__)
+
+
+def _text(max_length: int):
+    return Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=1, max_length=max_length),
+    ]
+
+
+class NewCollection(BaseModel):
+    name: _text(80)
+
+
+class Question(BaseModel):
+    question: _text(1000)
+
+
+def event(name: str, data) -> str:
+    return f"event: {name}\ndata: {json.dumps(data)}\n\n"
+
+
+def create_app(
+    settings: Settings | None = None,
+    index: SearchIndex | None = None,
+    model_factory: Callable[[], BaseChatModel] | None = None,
+) -> FastAPI:
+    settings = settings or Settings()
+    model_factory = model_factory or (lambda: make_model(settings))
+    uploads = settings.data_dir / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    db = Database(settings.data_dir / "docquery.db")
+    index = index or SearchIndex(
+        QdrantClient(url=settings.qdrant_url, timeout=30),
+        Models(settings.data_dir / "models"),
+    )
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        yield
+        app.state.indexer.shutdown(cancel_futures=True)
+
+    app = FastAPI(title="DocQuery", lifespan=lifespan)
+    # One file at a time: embedding already uses every CPU core.
+    app.state.indexer = ThreadPoolExecutor(max_workers=1)
+
+    def stored_file(document: dict) -> Path:
+        return uploads / (document["id"] + Path(document["filename"]).suffix.lower())
+
+    def require_collection(collection_id: str) -> dict:
+        if not (collection := db.collection(collection_id)):
+            raise HTTPException(404, "That collection no longer exists.")
+        return collection
+
+    @app.get("/api/health")
+    def health():
+        try:
+            index.client.get_collections()
+        except Exception as error:
+            raise HTTPException(503, "Qdrant is not reachable.") from error
+        return {
+            "status": "ok",
+            "model": settings.llm_model,
+            "search_mode": settings.search_mode,
+        }
+
+    @app.get("/api/collections")
+    def list_collections():
+        return db.collections()
+
+    @app.post("/api/collections", status_code=201)
+    def create_collection(body: NewCollection):
+        return db.add_collection(body.name)
+
+    @app.delete("/api/collections/{collection_id}", status_code=204)
+    def delete_collection(collection_id: str):
+        require_collection(collection_id)
+        documents = db.documents(collection_id)
+        db.delete_collection(collection_id)
+        index.delete_collection(collection_id)
+        for document in documents:
+            stored_file(document).unlink(missing_ok=True)
+
+    @app.get("/api/collections/{collection_id}/documents")
+    def list_documents(collection_id: str):
+        require_collection(collection_id)
+        return db.documents(collection_id)
+
+    @app.post("/api/collections/{collection_id}/documents", status_code=202)
+    def upload_document(collection_id: str, file: UploadFile):
+        require_collection(collection_id)
+        filename = Path((file.filename or "").replace("\\", "/")).name[-200:]
+        if Path(filename).suffix.lower() not in PARSERS:
+            raise HTTPException(
+                415, "Only PDF, DOCX, Markdown and TXT files are supported."
+            )
+        limit = settings.max_upload_mb * 1024 * 1024
+        data = file.file.read(limit + 1)
+        if len(data) > limit:
+            raise HTTPException(413, f"Files can be up to {settings.max_upload_mb} MB.")
+        document_id = str(uuid.uuid4())
+        path = stored_file({"id": document_id, "filename": filename})
+        path.write_bytes(data)
+        try:
+            document = db.add_document(
+                document_id, collection_id, filename, hashlib.sha256(data).hexdigest()
+            )
+        except sqlite3.IntegrityError as error:
+            path.unlink(missing_ok=True)
+            raise HTTPException(
+                409, "This file is already in the collection."
+            ) from error
+        app.state.indexer.submit(index_document, db, index, document, path)
+        return document
+
+    @app.delete("/api/documents/{document_id}", status_code=204)
+    def delete_document(document_id: str):
+        if not (document := db.document(document_id)):
+            raise HTTPException(404, "That file no longer exists.")
+        # Record first: an indexing job still running sees it gone and cleans up after itself.
+        db.delete_document(document_id)
+        index.delete_document(document_id)
+        stored_file(document).unlink(missing_ok=True)
+
+    def answer(collection_id: str, question: str) -> Iterator[str]:
+        try:
+            passages = index.search(collection_id, question, settings.search_mode)
+        except Exception:
+            log.exception("Search failed")
+            yield event(
+                "error", {"message": "Search failed. Check that Qdrant is running."}
+            )
+            return
+        yield event("sources", [
+            {
+                "number": number,
+                "filename": p.metadata["filename"],
+                "page": p.metadata["page"],
+                "text": p.page_content,
+            }
+            for number, p in enumerate(passages, 1)
+        ])  # fmt: skip
+        if not passages:
+            yield event("token", NOT_FOUND)
+            yield event("done", {"cited": []})
+            return
+        cited: set[int] = set()
+        try:
+            stream = model_factory().stream(build_messages(question, passages))
+            for text in check_citations((c.text for c in stream), len(passages), cited):
+                yield event("token", text)
+        except Exception as error:  # noqa: BLE001 - any provider error becomes a message
+            log.warning("Answering failed: %s", type(error).__name__)
+            yield event("error", {"message": explain_error(error)})
+            return
+        yield event("done", {"cited": sorted(cited)})
+
+    @app.post("/api/collections/{collection_id}/ask")
+    def ask(collection_id: str, body: Question):
+        require_collection(collection_id)
+        return StreamingResponse(
+            answer(collection_id, body.question),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    return app

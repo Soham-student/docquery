@@ -1,0 +1,104 @@
+"""SQLite records for collections and documents. Passages live in Qdrant."""
+
+import sqlite3
+import uuid
+from contextlib import closing
+from pathlib import Path
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS collections (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS documents (
+    id TEXT PRIMARY KEY,
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    filename TEXT NOT NULL,
+    sha256 TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'indexing',
+    error TEXT,
+    passages INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (collection_id, sha256)
+);
+"""
+
+
+class Database:
+    def __init__(self, path: Path):
+        self.path = path
+        with closing(self._connect()) as db:
+            db.executescript(SCHEMA)
+        # Indexing runs in this process, so anything unfinished was cut off by a restart.
+        self._run(
+            "UPDATE documents SET status = 'failed', error = ? WHERE status = 'indexing'",
+            "Indexing was interrupted. Delete this file and upload it again.",
+        )
+
+    def _connect(self) -> sqlite3.Connection:
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        return db
+
+    def _run(self, sql: str, *params) -> int:
+        with closing(self._connect()) as db, db:
+            return db.execute(sql, params).rowcount
+
+    def _all(self, sql: str, *params) -> list[dict]:
+        with closing(self._connect()) as db:
+            return [dict(row) for row in db.execute(sql, params)]
+
+    def collections(self) -> list[dict]:
+        return self._all("SELECT * FROM collections ORDER BY created_at, rowid")
+
+    def collection(self, collection_id: str) -> dict | None:
+        return next(
+            iter(self._all("SELECT * FROM collections WHERE id = ?", collection_id)),
+            None,
+        )
+
+    def add_collection(self, name: str) -> dict:
+        collection_id = str(uuid.uuid4())
+        self._run(
+            "INSERT INTO collections (id, name) VALUES (?, ?)", collection_id, name
+        )
+        return self.collection(collection_id)
+
+    def delete_collection(self, collection_id: str) -> None:
+        self._run("DELETE FROM collections WHERE id = ?", collection_id)
+
+    def documents(self, collection_id: str) -> list[dict]:
+        return self._all(
+            "SELECT * FROM documents WHERE collection_id = ? ORDER BY created_at, rowid",
+            collection_id,
+        )
+
+    def document(self, document_id: str) -> dict | None:
+        return next(
+            iter(self._all("SELECT * FROM documents WHERE id = ?", document_id)), None
+        )
+
+    def add_document(
+        self, document_id: str, collection_id: str, filename: str, sha256: str
+    ) -> dict:
+        """Raises sqlite3.IntegrityError when the collection already has this content."""
+        self._run(
+            "INSERT INTO documents (id, collection_id, filename, sha256) VALUES (?, ?, ?, ?)",
+            document_id, collection_id, filename, sha256,
+        )  # fmt: skip
+        return self.document(document_id)
+
+    def finish_document(
+        self, document_id: str, *, passages: int = 0, error: str | None = None
+    ) -> bool:
+        """Record the outcome. False means the document was deleted meanwhile."""
+        status = "failed" if error else "ready"
+        return 0 < self._run(
+            "UPDATE documents SET status = ?, error = ?, passages = ? WHERE id = ?",
+            status, error, passages, document_id,
+        )  # fmt: skip
+
+    def delete_document(self, document_id: str) -> None:
+        self._run("DELETE FROM documents WHERE id = ?", document_id)
