@@ -51,7 +51,7 @@ export function CollectionList({ collections, selectedId, onSelect, onCreate, on
       <form className="create" onSubmit={create}>
         <input
           aria-label="New collection name"
-          placeholder="New collection name"
+          placeholder="New collection"
           maxLength={80}
           value={name}
           onChange={(e) => setName(e.target.value)}

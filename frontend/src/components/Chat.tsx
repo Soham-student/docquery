@@ -21,7 +21,10 @@ export function Chat({ collection, files, exchanges, open, onAsk, onStop, onOpen
   const busy = last?.state === "searching" || last?.state === "writing";
   const ready = files.some((f) => f.status === "ready");
 
-  useEffect(() => end.current?.scrollIntoView({ block: "nearest" }), [last?.id, last?.answer]);
+  // Braces matter: newer browsers return a promise here, which React would treat as clean-up.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "nearest" });
+  }, [last?.id, last?.answer]);
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
