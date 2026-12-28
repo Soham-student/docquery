@@ -1,0 +1,40 @@
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "What two factors combine to determine how big a risk is?", "quote": "the likelihood of occurrence"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Why might people trust a computer's judgement more than a person's?", "quote": "perceived as being more objective than humans"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Why can test results from a controlled setting be misleading once a model is in use?", "quote": "these measurements may differ from risks that emerge in operational, real-world settings"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Why is it hard to compare an AI's performance with the person it replaces?", "quote": "This is difficult to systematize since AI systems carry out different tasks"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Is it sensible to aim for zero risk?", "quote": "Attempting to eliminate negative risk entirely can be counterproductive in practice"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "When should a team stop building or running an AI system?", "quote": "development and deployment should cease in a safe manner"}
+{"kind": "exact", "file": "nist-ai-rmf-1.0.pdf", "question": "What is residual risk?", "quote": "risk remaining after risk treatment"}
+{"kind": "exact", "file": "nist-ai-rmf-1.0.pdf", "question": "What does TEVV stand for?", "quote": "test, evaluation, verification, and validation (TEVV)"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Which trait must be in place before the other trustworthiness traits matter?", "quote": "is a necessary condition of trustworthiness"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "What can happen to accuracy when you protect personal data and there isn't much of it?", "quote": "privacy-enhancing techniques can result in a loss in accuracy"}
+{"kind": "exact", "file": "nist-ai-rmf-1.0.pdf", "question": "How does ISO/IEC TS 5723:2022 define accuracy?", "quote": "closeness of results of observations, computations, or estimates to the true values"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Which other industries should AI safety work learn from?", "quote": "fields such as transportation and healthcare"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "How is resilience different from security?", "quote": "security includes resilience but also encompasses protocols"}
+{"kind": "exact", "file": "nist-ai-rmf-1.0.pdf", "question": "What did the OECD framework contribute to the AI RMF?", "quote": "classifying AI lifecycle activities according to five key socio-technical dimensions"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What are the names of CSF Tiers 1 to 4?", "quote": "Partial (Tier 1), Risk Informed (Tier 2), Repeatable (Tier 3), and Adaptive (Tier 4)"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What does GV.SC-04 require?", "quote": "Suppliers are known and prioritized by criticality"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What is subcategory ID.RA-08 about?", "quote": "Processes for receiving, analyzing, and responding to vulnerability disclosures"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What does GV.RR-04 say?", "quote": "Cybersecurity is included in human resources practices"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What does ID.AM-03 cover?", "quote": "authorized network communication and internal and external network data flows"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "Which email address takes suggestions for new Informative References?", "quote": "olir@nist.gov"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What is PRAM used for?", "quote": "catalog of example problems for use in privacy risk assessments"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "Why are the supporting materials kept on a website instead of in the document?", "quote": "can be updated more frequently than this document"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "When is it worth moving up to a more mature level of practice?", "quote": "when risks or mandates are greater or when a cost-benefit analysis"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "What should a company do before signing up with a new vendor?", "quote": "due diligence are performed to reduce risks before entering into formal supplier"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "What should be planned for once a vendor contract ends?", "quote": "activities that occur after the conclusion of a partnership or service agreement"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "Why do some outcome numbers appear to be missing?", "quote": "gaps in numbering indicate CSF 1.1 Subcategories that were relocated"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "How can mishandled personal information hurt someone emotionally or financially?", "quote": "dignity-type effects"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "How can a business show potential customers how well protected it is?", "quote": "external stakeholders, such as business partners or prospective customers"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "Who puts the plan into practice and reports measurements to managers?", "quote": "Practitioners focus on implementing the target state and measuring changes in operational risk"}
+{"kind": "exact", "file": "nist-zero-trust-800-207.pdf", "question": "Who coined the term zero trust?", "quote": "coined by John Kindervag"}
+{"kind": "exact", "file": "nist-zero-trust-800-207.pdf", "question": "What was DISA's black core strategy?", "quote": "focused on the security of individual transactions"}
+{"kind": "exact", "file": "nist-zero-trust-800-207.pdf", "question": "What did the Jericho Forum publicize in 2004?", "quote": "limiting implicit trust based on network location"}
+{"kind": "exact", "file": "nist-zero-trust-800-207.pdf", "question": "What do PDP and PEP stand for?", "quote": "policy decision point (PDP) and corresponding policy enforcement point (PEP)"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "What airport comparison is used to explain trusted areas?", "quote": "the implicit trust zone is the boarding area"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "Does being on the office network make a laptop trustworthy?", "quote": "trust should not be automatically granted based on the device being on enterprise network infrastructure"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "If I'm allowed into one system, am I allowed into the others?", "quote": "will not automatically grant access to a different resource"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "What should guests at an office be able to reach online?", "quote": "Visitors to the campus can have internet access but cannot access enterprise resources"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "Do these rules apply to a public website with no login?", "quote": "the tenets of ZTA do not directly apply"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "How can two organisations share a database without setting up special accounts?", "quote": "enrolled in a federated ID management system"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "What could a sudden wave of visits from odd or outdated browsers mean?", "quote": "could indicate an automated attack of some kind"}

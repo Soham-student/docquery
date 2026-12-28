@@ -23,6 +23,9 @@ RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 STORE = "passages"
 CANDIDATES = 20
 
+# Measured on a 12-core laptop: 2 threads rerank more than twice as fast as the default of all cores.
+THREADS = 2
+
 
 class DenseEmbeddings(Embeddings):
     def __init__(self, model: TextEmbedding):
@@ -40,7 +43,7 @@ class Models:
 
     def __init__(self, cache_dir: Path):
         self.cache_dir = str(cache_dir)
-        model = TextEmbedding(DENSE_MODEL, cache_dir=self.cache_dir)
+        model = TextEmbedding(DENSE_MODEL, cache_dir=self.cache_dir, threads=THREADS)
         self.dense = DenseEmbeddings(model)
         self.sparse = FastEmbedSparse(SPARSE_MODEL, cache_dir=self.cache_dir)
         # The model's own tokenizer stops counting at 512, so count with a copy that doesn't.
@@ -53,7 +56,7 @@ class Models:
 
     @cached_property
     def reranker(self) -> TextCrossEncoder:
-        return TextCrossEncoder(RERANK_MODEL, cache_dir=self.cache_dir)
+        return TextCrossEncoder(RERANK_MODEL, cache_dir=self.cache_dir, threads=THREADS)
 
 
 def _where(field: str, value: str) -> models.Filter:

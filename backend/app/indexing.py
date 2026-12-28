@@ -13,8 +13,8 @@ from app.retrieval import SearchIndex
 
 log = logging.getLogger(__name__)
 
-CHUNK_TOKENS = 400
-OVERLAP_TOKENS = 60
+CHUNK_TOKENS = 200
+OVERLAP_TOKENS = 30
 
 
 def split_pages(

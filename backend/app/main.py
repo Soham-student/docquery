@@ -71,7 +71,7 @@ def create_app(
         app.state.indexer.shutdown(cancel_futures=True)
 
     app = FastAPI(title="DocQuery", lifespan=lifespan)
-    # One file at a time: embedding already uses every CPU core.
+    # One file at a time: embedding is heavy, and searches need the CPU too.
     app.state.indexer = ThreadPoolExecutor(max_workers=1)
 
     def stored_file(document: dict) -> Path:
