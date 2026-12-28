@@ -32,7 +32,10 @@ PAUSE_SECONDS = 6  # stay under 10 requests a minute
 
 def main() -> None:
     settings = Settings()
-    model = make_model(settings)
+    try:
+        model = make_model(settings)
+    except MissingKey as error:
+        raise SystemExit(str(error)) from error
     index, _ = open_index(Models(ROOT / "data" / "models"))
     saved = json.loads(OUTPUT.read_text("utf-8")) if OUTPUT.exists() else {}
     for question in ANSWERABLE + UNANSWERABLE:
