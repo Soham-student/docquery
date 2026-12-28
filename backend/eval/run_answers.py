@@ -11,6 +11,7 @@ import time
 
 from app.answering import (
     NOT_FOUND,
+    MissingKey,
     build_messages,
     check_citations,
     explain_error,

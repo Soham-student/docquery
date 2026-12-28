@@ -65,6 +65,9 @@ def create_app(
         Models(settings.data_dir / "models"),
     )
 
+    if settings.search_mode == "hybrid_rerank":
+        index.models.reranker  # noqa: B018 - load now, so the first question doesn't wait for a download
+
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         yield
