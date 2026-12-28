@@ -1,16 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ask, type Collection, type FileRecord, type Source } from "./api";
 import { Chat } from "./components/Chat";
-import { CollectionList } from "./components/CollectionList";
-import { FilePanel } from "./components/FilePanel";
-import { SourcePanel } from "./components/SourcePanel";
+import { FilesDialog } from "./components/FilesDialog";
+import { Header } from "./components/Header";
 
 export type Exchange = {
   id: number;
   question: string;
   answer: string;
   sources: Source[];
-  cited: number[];
   state: "searching" | "writing" | "done" | "stopped" | "error";
   error?: string;
 };
@@ -22,10 +20,12 @@ export function App() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [files, setFiles] = useState<FileRecord[]>([]);
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
-  const [open, setOpen] = useState<{ exchangeId: number; source: Source } | null>(null);
+  const [showFiles, setShowFiles] = useState(false);
+  const [adding, setAdding] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
   const nextId = useRef(1);
+  const picker = useRef<HTMLInputElement>(null);
   const selected = collections?.find((c) => c.id === selectedId) ?? null;
 
   const select = useCallback((id: string | null) => {
@@ -33,7 +33,6 @@ export function App() {
     setSelectedId(id);
     setFiles([]);
     setExchanges([]);
-    setOpen(null);
     setProblem(null);
   }, []);
 
@@ -70,9 +69,15 @@ export function App() {
   }, [selectedId, reading, refresh]);
 
   async function createCollection(name: string) {
-    const created = await api.createCollection(name);
-    setCollections((all) => [...(all ?? []), created]);
-    select(created.id);
+    try {
+      const created = await api.createCollection(name);
+      setCollections((all) => [...(all ?? []), created]);
+      select(created.id);
+      return created.id;
+    } catch (error) {
+      setProblem(message(error));
+      return null;
+    }
   }
 
   async function deleteCollection(collection: Collection) {
@@ -81,24 +86,30 @@ export function App() {
       await api.deleteCollection(collection.id);
       const rest = (collections ?? []).filter((c) => c.id !== collection.id);
       setCollections(rest);
-      if (collection.id === selectedId) select(rest[0]?.id ?? null);
+      select(rest[0]?.id ?? null);
+      setShowFiles(false);
     } catch (error) {
       setProblem(message(error));
     }
   }
 
   async function upload(chosen: File[]) {
-    if (!selectedId) return;
+    if (!chosen.length || adding || !collections) return;
+    setAdding(true);
+    // The first files need no setup: they go into a collection made for them.
+    const target = selectedId ?? (await createCollection("My files"));
+    if (!target) return setAdding(false);
     const failures: string[] = [];
     for (const file of chosen) {
       try {
-        await api.upload(selectedId, file);
+        await api.upload(target, file);
       } catch (error) {
         failures.push(`${file.name}: ${message(error)}`);
       }
       setRefresh((n) => n + 1);
     }
     setProblem(failures.join("\n") || null);
+    setAdding(false);
   }
 
   async function deleteFile(file: FileRecord) {
@@ -118,10 +129,7 @@ export function App() {
     running.current = control;
     const update = (change: (e: Exchange) => Partial<Exchange>) =>
       setExchanges((all) => all.map((e) => (e.id === id ? { ...e, ...change(e) } : e)));
-    setExchanges((all) => [
-      ...all,
-      { id, question, answer: "", sources: [], cited: [], state: "searching" },
-    ]);
+    setExchanges((all) => [...all, { id, question, answer: "", sources: [], state: "searching" }]);
     let finished = false;
     try {
       for await (const event of ask(selectedId, question, control.signal)) {
@@ -131,7 +139,7 @@ export function App() {
           update((e) => ({ answer: e.answer + event.data }));
         } else if (event.name === "done") {
           finished = true;
-          update(() => ({ cited: event.data.cited, state: "done" }));
+          update(() => ({ state: "done" }));
         } else {
           finished = true;
           update(() => ({ state: "error", error: event.data.message }));
@@ -144,46 +152,72 @@ export function App() {
     }
   }
 
+  const banner = problem && (
+    <div className="problem" role="alert">
+      <p>{problem}</p>
+      <button onClick={() => (collections ? setProblem(null) : void loadCollections())}>
+        {collections ? "Dismiss" : "Try again"}
+      </button>
+    </div>
+  );
+
   return (
-    <div className={open ? "app has-source" : "app"}>
-      <aside className="library">
-        <h1>DocQuery</h1>
-        <CollectionList
-          collections={collections}
-          selectedId={selectedId}
-          onSelect={select}
-          onCreate={createCollection}
-          onDelete={deleteCollection}
-        />
-        {selected && <FilePanel files={files} onUpload={upload} onDelete={deleteFile} />}
-        <p className="privacy">
-          Search runs on this computer. Your question and the matching passages go to the answer
-          model, and free API plans may use them for training. Don't add private files.
-        </p>
-      </aside>
-      <main>
-        {problem && (
-          <div className="problem" role="alert">
-            <p>{problem}</p>
-            <button
-              onClick={() => (collections ? setProblem(null) : void loadCollections())}
-            >
-              {collections ? "Dismiss" : "Try again"}
-            </button>
-          </div>
-        )}
+    <div
+      className="app"
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault();
+        void upload(Array.from(e.dataTransfer.files));
+      }}
+    >
+      <Header
+        collections={collections ?? []}
+        selectedId={selectedId}
+        files={files}
+        onSelect={select}
+        onOpenFiles={() => setShowFiles(true)}
+      />
+      {!showFiles && banner}
+      {collections && (
         <Chat
           key={selectedId}
-          collection={selected}
           files={files}
           exchanges={exchanges}
-          open={open && { exchangeId: open.exchangeId, number: open.source.number }}
+          adding={adding}
+          onAdd={() => picker.current?.click()}
           onAsk={submit}
           onStop={() => running.current?.abort()}
-          onOpen={(exchangeId, source) => setOpen({ exchangeId, source })}
         />
-      </main>
-      {open && <SourcePanel source={open.source} onClose={() => setOpen(null)} />}
+      )}
+      <p className="privacy">
+        Your question and the matching passages go to an online AI model, which may train on them.
+        Don't add private files.
+      </p>
+      {showFiles && selected && (
+        <FilesDialog
+          key={`files-${selected.id}`}
+          collection={selected}
+          files={files}
+          adding={adding}
+          problem={banner}
+          onAdd={() => picker.current?.click()}
+          onDeleteFile={deleteFile}
+          onCreate={async (name) => void (await createCollection(name))}
+          onDeleteCollection={() => void deleteCollection(selected)}
+          onClose={() => setShowFiles(false)}
+        />
+      )}
+      <input
+        ref={picker}
+        type="file"
+        multiple
+        hidden
+        accept=".pdf,.docx,.md,.txt"
+        onChange={(e) => {
+          void upload(Array.from(e.target.files ?? []));
+          e.target.value = "";
+        }}
+      />
     </div>
   );
 }
