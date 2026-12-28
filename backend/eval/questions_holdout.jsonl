@@ -1,0 +1,22 @@
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Is the acceptable amount of risk the same for every organisation?", "quote": "may have varied risk tolerances"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Does this framework say how much risk is acceptable?", "quote": "it does not prescribe risk tolerance"}
+{"kind": "exact", "file": "nist-ai-rmf-1.0.pdf", "question": "How does ISO 9000:2015 define validation?", "quote": "confirmation, through the provision of objective evidence"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Do outside suppliers' tools make risk harder to judge?", "quote": "They also may complicate risk measurement"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Which AI systems should get attention first?", "quote": "trained on large datasets comprised of sensitive or protected data"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Which outside groups give input without building the system?", "quote": "trade associations, standards developing organizations, researchers, advocacy groups"}
+{"kind": "meaning", "file": "nist-ai-rmf-1.0.pdf", "question": "Is a well-protected system good enough if it treats people unequally?", "quote": "Highly secure but unfair systems"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What does GV.OC-03 cover?", "quote": "Legal, regulatory, and contractual requirements regarding cybersecurity"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What does ID.RA-09 require?", "quote": "authenticity and integrity of hardware and software are assessed prior to"}
+{"kind": "exact", "file": "nist-csf-2.0.pdf", "question": "What is IR 8286B about?", "quote": "Prioritizing Cybersecurity Risk for Enterprise Risk Management"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "What short documents help beginners get going?", "quote": "brief documents on specific CSF-related topics"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "Are the sample actions a complete checklist?", "quote": "not a comprehensive list of all actions"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "What choices do you have for dealing with a danger?", "quote": "mitigating, transferring, avoiding, or accepting negative risks"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "Can people's privacy be harmed without a hack?", "quote": "means that are unrelated to cybersecurity incidents"}
+{"kind": "meaning", "file": "nist-csf-2.0.pdf", "question": "How do you work out what's missing between today and the goal?", "quote": "Conduct a gap analysis"}
+{"kind": "exact", "file": "nist-zero-trust-800-207.pdf", "question": "What did the Mirai botnet do?", "quote": "Botnets such as Mirai produce massive DoS"}
+{"kind": "exact", "file": "nist-zero-trust-800-207.pdf", "question": "What is SDP in the CSA specification?", "quote": "software defined perimeter (SDP)"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "Why isn't guarding the outer edge of a network enough?", "quote": "further lateral movement is unhindered"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "Can a company switch over by replacing all its equipment at once?", "quote": "cannot simply be accomplished with a wholesale replacement"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "What happens if the part that approves access is taken over?", "quote": "a compromised PA could allow access to resources"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "Why put the decision-making service online for people working from home?", "quote": "would not require remote workers to rely on enterprise infrastructure"}
+{"kind": "meaning", "file": "nist-zero-trust-800-207.pdf", "question": "Can an employee's own phone count as something to protect?", "quote": "classify personally owned devices as resources"}

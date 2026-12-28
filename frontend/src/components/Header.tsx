@@ -6,15 +6,18 @@ type Props = {
   files: FileRecord[];
   onSelect: (id: string) => void;
   onOpenFiles: () => void;
+  onClear: (() => void) | null;
 };
 
-export function Header({ collections, selectedId, files, onSelect, onOpenFiles }: Props) {
+export function Header(props: Props) {
+  const { collections, selectedId, files, onSelect, onOpenFiles, onClear } = props;
   const failed = files.filter((f) => f.status === "failed").length;
   return (
     <header className="top">
       <h1>DocQuery</h1>
       {selectedId && (
         <>
+          {onClear && <button className="quiet" onClick={onClear}>Clear chat</button>}
           {collections.length > 1 && (
             <select
               aria-label="Collection"

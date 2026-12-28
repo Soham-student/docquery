@@ -1,10 +1,9 @@
 import { useId, useState } from "react";
 import type { Source } from "../api";
 import type { Exchange } from "../App";
+import { place, SourceItem } from "./SourceItem";
 
 const NOT_FOUND = "I couldn't find that in these files.";
-
-const place = (s: Source) => (s.page ? `${s.filename}, page ${s.page}` : s.filename);
 
 export function Answer({ exchange }: { exchange: Exchange }) {
   const { answer, sources, state, error } = exchange;
@@ -46,22 +45,41 @@ export function Answer({ exchange }: { exchange: Exchange }) {
       {cited.length > 0 && (
         <ul className="sources" aria-label="Sources used">
           {cited.map((s) => (
-            <li key={s.number}>
-              <button
-                className="source"
-                aria-expanded={open === s.number}
-                aria-controls={`${id}-${s.number}`}
-                onClick={() => toggle(s.number)}
-              >
-                <span className="mark">{s.number}</span> {place(s)}
-              </button>
-              <blockquote id={`${id}-${s.number}`} hidden={open !== s.number}>
-                <span className="highlight">{s.text}</span>
-              </blockquote>
-            </li>
+            <SourceItem
+              key={s.number}
+              id={`${id}-${s.number}`}
+              source={s}
+              open={open === s.number}
+              onToggle={() => toggle(s.number)}
+            />
           ))}
         </ul>
       )}
+      {state === "done" && <CopyButton answer={answer} cited={cited} />}
     </div>
+  );
+}
+
+function CopyButton({ answer, cited }: { answer: string; cited: Source[] }) {
+  const [label, setLabel] = useState("Copy");
+
+  async function copy() {
+    const quotes = cited.map((s) => {
+      const text = s.text.replace(/\s+/g, " ").trim();
+      return `[${s.number}] ${place(s)}${text && `: "${text}"`}`;
+    });
+    try {
+      await navigator.clipboard.writeText([answer, ...(quotes.length ? ["Sources", ...quotes] : [])].join("\n\n"));
+      setLabel("Copied");
+    } catch {
+      setLabel("Couldn't copy");
+    }
+    setTimeout(() => setLabel("Copy"), 2000);
+  }
+
+  return (
+    <button className="quiet copy" onClick={copy}>
+      {label === "Copy" && cited.length ? "Copy with sources" : label}
+    </button>
   );
 }

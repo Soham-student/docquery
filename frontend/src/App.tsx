@@ -5,7 +5,7 @@ import { FilesDialog } from "./components/FilesDialog";
 import { Header } from "./components/Header";
 
 export type Exchange = {
-  id: number;
+  id: string;
   question: string;
   answer: string;
   sources: Source[];
@@ -68,6 +68,35 @@ export function App() {
     };
   }, [selectedId, reading, refresh]);
 
+  // Bring back the saved conversation, keeping anything asked while it loads.
+  useEffect(() => {
+    if (!selectedId) return;
+    let current = true;
+    api.exchanges(selectedId).then(
+      (saved) =>
+        current &&
+        setExchanges((live) => [
+          ...saved.map((e): Exchange => ({ ...e, id: `saved-${e.id}`, state: "done" })),
+          ...live.filter((e) => !e.id.startsWith("saved-")),
+        ]),
+      (error) => current && setProblem(message(error)),
+    );
+    return () => {
+      current = false;
+    };
+  }, [selectedId]);
+
+  async function clearChat() {
+    if (!selectedId || !confirm("Clear this conversation?")) return;
+    running.current?.abort();
+    try {
+      await api.clearExchanges(selectedId);
+      setExchanges([]);
+    } catch (error) {
+      setProblem(message(error));
+    }
+  }
+
   async function createCollection(name: string) {
     try {
       const created = await api.createCollection(name);
@@ -116,6 +145,14 @@ export function App() {
     if (!confirm(`Delete "${file.filename}"?`)) return;
     try {
       await api.deleteFile(file.id);
+      setExchanges((all) =>
+        all.map((e) => ({
+          ...e,
+          sources: e.sources.map((s) =>
+            s.document_id === file.id ? { ...s, document_id: null, text: "" } : s,
+          ),
+        })),
+      );
     } catch (error) {
       setProblem(message(error));
     }
@@ -124,7 +161,7 @@ export function App() {
 
   async function submit(question: string) {
     if (!selectedId) return;
-    const id = nextId.current++;
+    const id = `new-${nextId.current++}`;
     const control = new AbortController();
     running.current = control;
     const update = (change: (e: Exchange) => Partial<Exchange>) =>
@@ -176,6 +213,7 @@ export function App() {
         files={files}
         onSelect={select}
         onOpenFiles={() => setShowFiles(true)}
+        onClear={exchanges.length ? clearChat : null}
       />
       {!showFiles && banner}
       {collections && (
@@ -186,6 +224,7 @@ export function App() {
           adding={adding}
           onAdd={() => picker.current?.click()}
           onAsk={submit}
+          onSuggest={() => api.suggest(selectedId!)}
           onStop={() => running.current?.abort()}
         />
       )}

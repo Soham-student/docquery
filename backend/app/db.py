@@ -1,5 +1,6 @@
 """SQLite records for collections and documents. Passages live in Qdrant."""
 
+import json
 import sqlite3
 import uuid
 from contextlib import closing
@@ -21,6 +22,14 @@ CREATE TABLE IF NOT EXISTS documents (
     passages INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (collection_id, sha256)
+);
+CREATE TABLE IF NOT EXISTS exchanges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    question TEXT NOT NULL,
+    answer TEXT NOT NULL,
+    sources TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 """
 
@@ -101,4 +110,64 @@ class Database:
         )  # fmt: skip
 
     def delete_document(self, document_id: str) -> None:
-        self._run("DELETE FROM documents WHERE id = ?", document_id)
+        """Also removes the document's text from saved answers, keeping the answers."""
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            row = db.execute(
+                "SELECT collection_id FROM documents WHERE id = ?", (document_id,)
+            ).fetchone()
+            if row is None:
+                return
+            db.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+            saved = db.execute(
+                "SELECT id, sources FROM exchanges WHERE collection_id = ?", (row[0],)
+            ).fetchall()
+            for exchange_id, sources in saved:
+                if document_id in sources:
+                    db.execute(
+                        "UPDATE exchanges SET sources = ? WHERE id = ?",
+                        (
+                            json.dumps(_forget(json.loads(sources), {document_id})),
+                            exchange_id,
+                        ),
+                    )
+
+    def exchanges(self, collection_id: str) -> list[dict]:
+        rows = self._all(
+            "SELECT id, question, answer, sources FROM exchanges WHERE collection_id = ? ORDER BY id",
+            collection_id,
+        )
+        return [{**row, "sources": json.loads(row["sources"])} for row in rows]
+
+    def add_exchange(
+        self, collection_id: str, question: str, answer: str, sources: list[dict]
+    ) -> None:
+        with closing(self._connect()) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            if not db.execute(
+                "SELECT 1 FROM collections WHERE id = ?", (collection_id,)
+            ).fetchone():
+                return  # deleted while the answer was being written
+            kept = {
+                row[0]
+                for row in db.execute(
+                    "SELECT id FROM documents WHERE collection_id = ?", (collection_id,)
+                )
+            }
+            gone = {s["document_id"] for s in sources} - kept
+            db.execute(
+                "INSERT INTO exchanges (collection_id, question, answer, sources) VALUES (?, ?, ?, ?)",
+                (collection_id, question, answer, json.dumps(_forget(sources, gone))),
+            )
+
+    def clear_exchanges(self, collection_id: str) -> None:
+        self._run("DELETE FROM exchanges WHERE collection_id = ?", collection_id)
+
+
+def _forget(sources: list[dict], document_ids: set[str]) -> list[dict]:
+    return [
+        {**s, "text": "", "document_id": None}
+        if s["document_id"] in document_ids
+        else s
+        for s in sources
+    ]

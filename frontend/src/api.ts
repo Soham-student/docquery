@@ -8,7 +8,15 @@ export type FileRecord = {
   passages: number;
 };
 
-export type Source = { number: number; filename: string; page: number | null; text: string };
+export type Source = {
+  number: number;
+  document_id: string | null; // null once the file is deleted
+  filename: string;
+  page: number | null;
+  text: string;
+};
+
+export type SavedExchange = { id: number; question: string; answer: string; sources: Source[] };
 
 type AskEvent =
   | { name: "sources"; data: Source[] }
@@ -53,6 +61,12 @@ export const api = {
     body.append("file", file);
     return request(`/collections/${collectionId}/documents`, { method: "POST", body });
   },
+  exchanges: async (collectionId: string): Promise<SavedExchange[]> =>
+    (await request(`/collections/${collectionId}/exchanges`)).json(),
+  clearExchanges: (collectionId: string) =>
+    request(`/collections/${collectionId}/exchanges`, { method: "DELETE" }),
+  suggest: async (collectionId: string): Promise<string[]> =>
+    (await request(`/collections/${collectionId}/suggestions`, { method: "POST" })).json(),
   deleteFile: (id: string) => request(`/documents/${id}`, { method: "DELETE" }),
 };
 

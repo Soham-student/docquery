@@ -3,6 +3,7 @@
 import uuid
 from collections.abc import Callable
 from functools import cached_property
+from itertools import zip_longest
 from pathlib import Path
 
 from fastembed import TextEmbedding
@@ -109,6 +110,16 @@ class SearchIndex:
         ]
         self._hybrid.add_documents(passages, ids=ids)
 
+    def sample(self, collection_id: str, count: int) -> list[Document]:
+        """Passages from across the collection. Ids are hashes, so their order is arbitrary."""
+        points, _ = self.client.scroll(
+            STORE, _where("collection_id", collection_id), limit=count
+        )
+        return [
+            Document(p.payload["page_content"], metadata=p.payload["metadata"])
+            for p in points
+        ]
+
     def delete_document(self, document_id: str) -> None:
         self.client.delete(
             STORE, models.FilterSelector(filter=_where("document_id", document_id))
@@ -120,13 +131,29 @@ class SearchIndex:
         )
 
     def search(
-        self, collection_id: str, question: str, mode: SearchMode, k: int = 5
+        self,
+        collection_id: str,
+        question: str,
+        mode: SearchMode,
+        k: int = 5,
+        previous: str = "",
     ) -> list[Document]:
+        """`previous` is the question before this one, so that "why?" finds something."""
         store = self._dense if mode == "dense" else self._hybrid
         limit = CANDIDATES if mode == "hybrid_rerank" else k
-        found = store.similarity_search(
-            question, limit, filter=_where("collection_id", collection_id)
-        )
+        where = _where("collection_id", collection_id)
+        if previous:
+            # Half with the earlier question and half without, in case the topic changed.
+            combined = f"{previous} {question}"
+            half = (limit + 1) // 2
+            pairs = zip_longest(
+                store.similarity_search(question, half, filter=where),
+                store.similarity_search(combined, half, filter=where),
+            )
+            unique = {p.metadata["_id"]: p for pair in pairs for p in pair if p}
+            found, question = list(unique.values()), combined
+        else:
+            found = store.similarity_search(question, limit, filter=where)
         if mode != "hybrid_rerank" or not found:
             return found
         scores = self.models.reranker.rerank(question, [p.page_content for p in found])

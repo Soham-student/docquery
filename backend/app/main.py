@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, UploadFile
-from fastapi.responses import StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel, StringConstraints
 from qdrant_client import QdrantClient
@@ -21,6 +21,8 @@ from app.answering import (
     check_citations,
     explain_error,
     make_model,
+    parse_suggestions,
+    suggestion_messages,
 )
 from app.config import Settings
 from app.db import Database
@@ -155,37 +157,88 @@ def create_app(
         index.delete_document(document_id)
         stored_file(document).unlink(missing_ok=True)
 
-    def answer(collection_id: str, question: str) -> Iterator[str]:
+    @app.get("/api/documents/{document_id}/file")
+    def original_file(document_id: str):
+        document = db.document(document_id)
+        if (
+            not document
+            or not (path := stored_file(document)).exists()
+            or path.suffix != ".pdf"
+        ):
+            raise HTTPException(404, "That PDF no longer exists.")
+        return FileResponse(
+            path,
+            media_type="application/pdf",
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
+
+    @app.get("/api/collections/{collection_id}/exchanges")
+    def list_exchanges(collection_id: str):
+        require_collection(collection_id)
+        return db.exchanges(collection_id)
+
+    @app.delete("/api/collections/{collection_id}/exchanges", status_code=204)
+    def clear_exchanges(collection_id: str):
+        require_collection(collection_id)
+        db.clear_exchanges(collection_id)
+
+    @app.post("/api/collections/{collection_id}/suggestions")
+    def suggest(collection_id: str) -> list[str]:
+        require_collection(collection_id)
+        if not (passages := index.sample(collection_id, 8)):
+            raise HTTPException(409, "Add a file first.")
         try:
-            passages = index.search(collection_id, question, settings.search_mode)
+            return parse_suggestions(
+                model_factory().invoke(suggestion_messages(passages)).text
+            )
+        except Exception as error:
+            raise HTTPException(502, explain_error(error)) from error
+
+    def answer(collection_id: str, question: str) -> Iterator[str]:
+        earlier = [
+            (e["question"], e["answer"]) for e in db.exchanges(collection_id)[-3:]
+        ]
+        try:
+            passages = index.search(
+                collection_id,
+                question,
+                settings.search_mode,
+                previous=earlier[-1][0] if earlier else "",
+            )
         except Exception:
             log.exception("Search failed")
             yield event(
                 "error", {"message": "Search failed. Check that Qdrant is running."}
             )
             return
-        yield event("sources", [
+        sources = [
             {
                 "number": number,
+                "document_id": p.metadata["document_id"],
                 "filename": p.metadata["filename"],
                 "page": p.metadata["page"],
                 "text": p.page_content,
             }
             for number, p in enumerate(passages, 1)
-        ])  # fmt: skip
+        ]
+        yield event("sources", sources)
         if not passages:
             yield event("token", NOT_FOUND)
             yield event("done", {"cited": []})
             return
         cited: set[int] = set()
+        written = ""
         try:
-            stream = model_factory().stream(build_messages(question, passages))
+            stream = model_factory().stream(build_messages(question, passages, earlier))
             for text in check_citations((c.text for c in stream), len(passages), cited):
+                written += text
                 yield event("token", text)
         except Exception as error:  # noqa: BLE001 - any provider error becomes a message
             log.warning("Answering failed: %s", type(error).__name__)
             yield event("error", {"message": explain_error(error)})
             return
+        used = [s for s in sources if s["number"] in cited]
+        db.add_exchange(collection_id, question, written, used)
         yield event("done", {"cited": sorted(cited)})
 
     @app.post("/api/collections/{collection_id}/ask")

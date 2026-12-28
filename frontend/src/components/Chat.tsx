@@ -10,9 +10,10 @@ type Props = {
   onAdd: () => void;
   onAsk: (question: string) => void;
   onStop: () => void;
+  onSuggest: () => Promise<string[]>;
 };
 
-export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop }: Props) {
+export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest }: Props) {
   const [question, setQuestion] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const last = exchanges.at(-1);
@@ -89,6 +90,33 @@ export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop }: Props) 
           <button className="primary" disabled={!question.trim() || !ready}>Ask</button>
         )}
       </form>
+      {!exchanges.length && <Suggestions onSuggest={onSuggest} onAsk={onAsk} />}
     </main>
+  );
+}
+
+function Suggestions({ onSuggest, onAsk }: Pick<Props, "onSuggest" | "onAsk">) {
+  const [questions, setQuestions] = useState<string[] | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+
+  async function load() {
+    setNote("Thinking of questions…");
+    try {
+      const suggested = await onSuggest();
+      setQuestions(suggested);
+      setNote(suggested.length ? null : "No suggestions this time. Try asking your own question.");
+    } catch (error) {
+      setNote((error as Error).message);
+    }
+  }
+
+  return (
+    <div className="suggestions" aria-live="polite">
+      {note && <p className="note">{note}</p>}
+      {questions?.map((q) => <button key={q} onClick={() => onAsk(q)}>{q}</button>)}
+      {!questions && note !== "Thinking of questions…" && (
+        <button className="quiet" onClick={load}>Suggest questions</button>
+      )}
+    </div>
   );
 }

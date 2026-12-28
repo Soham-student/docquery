@@ -29,7 +29,7 @@ button:hover:not(:disabled) { border-color: var(--ink); }
 button.primary { border-color: var(--ink); background: var(--ink); color: var(--paper); font-weight: 600; }
 button.primary:hover:not(:disabled) { background: #2a4b49; }
 button.quiet { border-color: transparent; background: none; color: var(--muted); }
-button.quiet:hover { color: var(--ink); text-decoration: underline; }
+button.quiet:hover:not(:disabled) { border-color: transparent; color: var(--ink); text-decoration: underline; }
 button.quiet.danger { padding-inline: 0; color: var(--alert); }
 button:disabled { border-color: var(--line); background: var(--tint); color: var(--muted); cursor: default; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
@@ -133,11 +133,13 @@ article h2 { margin-bottom: 0.75rem; font-size: 1.375rem; }
 .source { padding: 0.35rem 0; border: 0; background: none; color: var(--muted); text-align: left; overflow-wrap: anywhere; }
 .source:hover { color: var(--ink); text-decoration: underline; }
 .source .mark { margin-right: 0.35rem; }
+.passage { margin: 0.5rem 0 1rem; padding: 1rem 1.25rem; border-radius: 6px; background: var(--tint); }
+.passage > .quiet { margin-top: 0.5rem; padding-inline: 0; }
+.pdf { max-height: 70vh; margin-top: 0.5rem; overflow-y: auto; background: var(--paper); }
+.pdf canvas { display: block; width: 100%; height: auto; }
+.copy { margin-top: 0.5rem; padding-inline: 0; }
+.suggestions { display: grid; justify-items: center; gap: 0.5rem; margin-top: 1rem; text-align: center; }
 .sources blockquote {
-  margin: 0.5rem 0 1rem;
-  padding: 1rem 1.25rem;
-  border-radius: 6px;
-  background: var(--tint);
   font: 400 1.0625rem/1.75 var(--serif);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
