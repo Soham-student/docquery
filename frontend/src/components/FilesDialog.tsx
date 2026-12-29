@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import type { Collection, FileRecord } from "../api";
+import { Dialog } from "./Passage";
 
 type Props = {
   collection: Collection;
@@ -21,12 +22,7 @@ function status(file: FileRecord): string {
 
 export function FilesDialog(props: Props) {
   const { collection, files, adding, problem } = props;
-  const dialog = useRef<HTMLDialogElement>(null);
   const [name, setName] = useState("");
-
-  useEffect(() => {
-    if (!dialog.current!.open) dialog.current!.showModal();
-  }, []);
 
   function create(event: FormEvent) {
     event.preventDefault();
@@ -34,17 +30,7 @@ export function FilesDialog(props: Props) {
   }
 
   return (
-    <dialog
-      ref={dialog}
-      aria-labelledby="files-title"
-      onClose={props.onClose}
-      onClick={(e) => e.target === dialog.current && dialog.current.close()}
-    >
-      <div className="dialog-body">
-        <div className="dialog-head">
-          <h2 id="files-title">{collection.name}</h2>
-          <button className="quiet" onClick={() => dialog.current!.close()}>Close</button>
-        </div>
+    <Dialog title={collection.name} onClose={props.onClose}>
         {problem}
         <ul className="files" aria-live="polite">
           {files.map((file) => (
@@ -83,7 +69,6 @@ export function FilesDialog(props: Props) {
             Delete this collection
           </button>
         </details>
-      </div>
-    </dialog>
+    </Dialog>
   );
 }

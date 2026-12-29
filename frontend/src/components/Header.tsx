@@ -14,7 +14,13 @@ export function Header(props: Props) {
   const failed = files.filter((f) => f.status === "failed").length;
   return (
     <header className="top">
-      <h1>DocQuery</h1>
+      <h1>
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect width="24" height="24" rx="4" fill="currentColor" />
+          <rect x="4" y="9" width="16" height="6" fill="var(--marker)" />
+        </svg>
+        DocQuery
+      </h1>
       {selectedId && (
         <>
           {onClear && <button className="quiet" onClick={onClear}>Clear chat</button>}

@@ -1,22 +1,39 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { Source } from "../api";
 import type { Exchange } from "../App";
+import { claimFor, inReadingOrder } from "../evidence";
 import { place, SourceItem } from "./SourceItem";
 
 const NOT_FOUND = "I couldn't find that in these files.";
 
-export function Answer({ exchange }: { exchange: Exchange }) {
-  const { answer, sources, state, error } = exchange;
+/** Wide enough for the sources to sit beside the answer. Matches the breakpoint in styles.css. */
+const BESIDE = "(min-width: 64rem)";
+
+type Props = { exchange: Exchange; latest: boolean; fileCount: number };
+
+export function Answer({ exchange, latest, fileCount }: Props) {
+  const { state, error } = exchange;
+  const { text: answer, cited } = inReadingOrder(exchange.answer, exchange.sources);
   const [open, setOpen] = useState<number | null>(null);
   const id = useId();
   const parts = answer.split(/(\[\d+\])/);
-  const cited = sources.filter((s) => parts.includes(`[${s.number}]`));
+  const firstCited = cited[0]?.number;
+
+  // People rarely open citations, so where there's room, show the first one without being asked.
+  useEffect(() => {
+    if (latest && state === "done" && firstCited && matchMedia(BESIDE).matches) setOpen(firstCited);
+  }, [latest, state, firstCited]);
+
   const toggle = (number: number) => setOpen((current) => (current === number ? null : number));
 
   return (
-    <div aria-live="polite" aria-busy={state === "searching" || state === "writing"}>
-      {state === "searching" && <p className="note">Searching your files…</p>}
-      {state === "writing" && !answer && <p className="note">Writing an answer…</p>}
+    <article className={cited.length ? "with-sources" : undefined}>
+      <div className="sheet" aria-live="polite" aria-busy={state === "searching" || state === "writing"}>
+      <h2>{exchange.question}</h2>
+      {state === "searching" && (
+        <p className="working">Searching {fileCount === 1 ? "1 file" : `${fileCount} files`}</p>
+      )}
+      {state === "writing" && !answer && <p className="working">Writing the answer</p>}
       {answer && (
         <p className="answer">
           {parts.map((part, i) => {
@@ -42,6 +59,8 @@ export function Answer({ exchange }: { exchange: Exchange }) {
       {state === "done" && !cited.length && answer.trim() !== NOT_FOUND && (
         <p className="note">This answer doesn't cite a passage, so check it against your files.</p>
       )}
+      {state === "done" && <CopyButton answer={answer} cited={cited} />}
+      </div>
       {cited.length > 0 && (
         <ul className="sources" aria-label="Sources used">
           {cited.map((s) => (
@@ -49,14 +68,14 @@ export function Answer({ exchange }: { exchange: Exchange }) {
               key={s.number}
               id={`${id}-${s.number}`}
               source={s}
+              claim={claimFor(answer, s.number)}
               open={open === s.number}
               onToggle={() => toggle(s.number)}
             />
           ))}
         </ul>
       )}
-      {state === "done" && <CopyButton answer={answer} cited={cited} />}
-    </div>
+    </article>
   );
 }
 

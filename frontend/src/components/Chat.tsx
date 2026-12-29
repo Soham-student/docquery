@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import type { FileRecord } from "../api";
 import type { Exchange } from "../App";
 import { Answer } from "./Answer";
+import { Start } from "./Start";
 
 type Props = {
   files: FileRecord[];
@@ -40,35 +41,19 @@ export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest
     }
   }
 
-  if (!ready && !exchanges.length) {
-    return (
-      <main className="start">
-        {reading ? (
-          <>
-            <h2>Reading your files…</h2>
-            <p>You can ask a question as soon as the first one is ready.</p>
-          </>
-        ) : (
-          <>
-            <h2>Ask your files a question</h2>
-            <p>Every answer shows the passages it came from, so you can check it.</p>
-            <button className="primary" onClick={onAdd}>Add files</button>
-            <p className="note">PDF, DOCX, Markdown or TXT, up to 20 MB. Or drop them anywhere.</p>
-          </>
-        )}
-      </main>
-    );
-  }
+  if (!ready && !exchanges.length) return <Start reading={reading} onAdd={onAdd} />;
 
   return (
     <main className={exchanges.length ? "chat" : "chat fresh"}>
       {!exchanges.length && <h2 className="invite">What do you want to know?</h2>}
       <div className="thread">
         {exchanges.map((exchange) => (
-          <article key={exchange.id}>
-            <h2>{exchange.question}</h2>
-            <Answer exchange={exchange} />
-          </article>
+          <Answer
+            key={exchange.id}
+            exchange={exchange}
+            latest={exchange === last}
+            fileCount={files.filter((f) => f.status === "ready").length}
+          />
         ))}
         <div ref={end} />
       </div>

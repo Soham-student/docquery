@@ -22,6 +22,7 @@ export function App() {
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [showFiles, setShowFiles] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [dragging, setDragging] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
   const nextId = useRef(1);
@@ -201,9 +202,16 @@ export function App() {
   return (
     <div
       className="app"
-      onDragOver={(e) => e.preventDefault()}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (e.dataTransfer.types.includes("Files")) setDragging(true);
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragging(false);
+      }}
       onDrop={(e) => {
         e.preventDefault();
+        setDragging(false);
         void upload(Array.from(e.dataTransfer.files));
       }}
     >
@@ -246,6 +254,7 @@ export function App() {
           onClose={() => setShowFiles(false)}
         />
       )}
+      {dragging && <div className="drop">Drop to add to {selected?.name ?? "your files"}</div>}
       <input
         ref={picker}
         type="file"

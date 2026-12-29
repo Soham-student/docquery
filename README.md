@@ -97,6 +97,7 @@ docker compose up -d qdrant
 cd backend && uv run uvicorn app.main:create_app --factory --reload
 cd frontend && npm install && npm run dev      # http://localhost:5173
 cd backend && uv run pytest                    # no API key or Docker needed
+cd frontend && npm test                         # which line of a source gets marked
 ```
 
 The test documents in `backend/eval/corpus` are works of the US National Institute of Standards and Technology: AI RMF 1.0 (AI 100-1), Cybersecurity Framework 2.0 (CSWP 29) and Zero Trust Architecture (SP 800-207).
