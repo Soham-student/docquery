@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS documents (
     sha256 TEXT NOT NULL,
     status TEXT NOT NULL DEFAULT 'indexing',
     error TEXT,
+    progress TEXT,
     passages INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (collection_id, sha256)
@@ -39,9 +40,13 @@ class Database:
         self.path = path
         with closing(self._connect()) as db:
             db.executescript(SCHEMA)
+            if "progress" not in {
+                row["name"] for row in db.execute("PRAGMA table_info(documents)")
+            }:
+                db.execute("ALTER TABLE documents ADD COLUMN progress TEXT")
         # Indexing runs in this process, so anything unfinished was cut off by a restart.
         self._run(
-            "UPDATE documents SET status = 'failed', error = ? WHERE status = 'indexing'",
+            "UPDATE documents SET status = 'failed', progress = NULL, error = ? WHERE status = 'indexing'",
             "Indexing was interrupted. Delete this file and upload it again.",
         )
 
@@ -105,9 +110,22 @@ class Database:
         """Record the outcome. False means the document was deleted meanwhile."""
         status = "failed" if error else "ready"
         return 0 < self._run(
-            "UPDATE documents SET status = ?, error = ?, passages = ? WHERE id = ?",
+            "UPDATE documents SET status = ?, error = ?, passages = ?, progress = NULL WHERE id = ?",
             status, error, passages, document_id,
         )  # fmt: skip
+
+    def set_progress(self, document_id: str, progress: str) -> bool:
+        """False means the document was deleted meanwhile."""
+        return 0 < self._run(
+            "UPDATE documents SET progress = ? WHERE id = ?", progress, document_id
+        )
+
+    def reopen_documents(self) -> list[dict]:
+        """Mark every ready document as needing indexing again, and return them."""
+        self._run("UPDATE documents SET status = 'indexing' WHERE status = 'ready'")
+        return self._all(
+            "SELECT * FROM documents WHERE status = 'indexing' ORDER BY created_at"
+        )
 
     def delete_document(self, document_id: str) -> None:
         """Also removes the document's text from saved answers, keeping the answers."""

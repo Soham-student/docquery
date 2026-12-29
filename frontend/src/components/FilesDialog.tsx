@@ -15,7 +15,7 @@ type Props = {
 };
 
 function status(file: FileRecord): string {
-  if (file.status === "indexing") return "Reading…";
+  if (file.status === "indexing") return file.progress ?? "Waiting to be read…";
   if (file.status === "failed") return file.error ?? "This file could not be read.";
   return "Ready";
 }

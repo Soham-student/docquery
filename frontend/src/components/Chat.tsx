@@ -41,7 +41,10 @@ export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest
     }
   }
 
-  if (!ready && !exchanges.length) return <Start reading={reading} onAdd={onAdd} />;
+  if (!ready && !exchanges.length) {
+    const progress = files.find((f) => f.progress)?.progress ?? null;
+    return <Start reading={reading} progress={progress} onAdd={onAdd} />;
+  }
 
   return (
     <main className={exchanges.length ? "chat" : "chat fresh"}>

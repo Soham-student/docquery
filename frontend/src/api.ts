@@ -5,6 +5,7 @@ export type FileRecord = {
   filename: string;
   status: "indexing" | "ready" | "failed";
   error: string | null;
+  progress: string | null;
   passages: number;
 };
 

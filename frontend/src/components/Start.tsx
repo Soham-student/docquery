@@ -1,6 +1,8 @@
 import { Passage } from "./Passage";
 
-export function Start({ reading, onAdd }: { reading: boolean; onAdd: () => void }) {
+type Props = { reading: boolean; progress: string | null; onAdd: () => void };
+
+export function Start({ reading, progress, onAdd }: Props) {
   return (
     <main className="start">
       <div>
@@ -8,7 +10,7 @@ export function Start({ reading, onAdd }: { reading: boolean; onAdd: () => void 
         <p>Add some documents, ask a question, and see the exact lines the answer came from.</p>
         {reading ? (
           <div role="status">
-            <p className="working">Reading your files</p>
+            <p className="working">{progress ?? "Reading your files"}</p>
             <p className="note">You can ask a question as soon as the first one is ready.</p>
           </div>
         ) : (

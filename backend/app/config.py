@@ -5,7 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT = Path(__file__).resolve().parents[2]
 
-SearchMode = Literal["dense", "hybrid", "hybrid_rerank"]
+SearchMode = Literal["dense", "hybrid", "hybrid_rerank", "hybrid_colbert"]
 
 
 class Settings(BaseSettings):
@@ -17,4 +17,4 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://127.0.0.1:6333"
     data_dir: Path = ROOT / "data"
     max_upload_mb: int = 20
-    search_mode: SearchMode = "hybrid_rerank"
+    search_mode: SearchMode = "hybrid_colbert"

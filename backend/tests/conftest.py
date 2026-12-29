@@ -1,5 +1,6 @@
 import io
 import time
+from functools import partial
 
 import pytest
 from docx import Document as Docx
@@ -72,15 +73,21 @@ def collection(client):
 
 
 @pytest.fixture
-def upload(client):
+def models_(models):
+    """The same local models, for tests that also import qdrant_client.models."""
+    return models
+
+
+@pytest.fixture
+def upload_to():
     """Upload a file and wait until indexing finishes."""
 
-    def _upload(collection_id, name, data):
+    def _upload(client, collection_id, name, data):
         response = client.post(
             f"/api/collections/{collection_id}/documents", files={"file": (name, data)}
         )
         assert response.status_code == 202, response.text
-        for _ in range(200):
+        for _ in range(1200):
             documents = client.get(f"/api/collections/{collection_id}/documents").json()
             document = next(d for d in documents if d["id"] == response.json()["id"])
             if document["status"] != "indexing":
@@ -89,3 +96,8 @@ def upload(client):
         raise AssertionError("indexing did not finish")
 
     return _upload
+
+
+@pytest.fixture
+def upload(client, upload_to):
+    return partial(upload_to, client)

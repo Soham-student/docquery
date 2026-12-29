@@ -23,7 +23,7 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-      # The first start downloads about 200 MB of search models.
+      # The first start downloads about 300 MB of search models.
       start_period: 300s
 
   frontend:

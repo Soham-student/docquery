@@ -37,7 +37,7 @@ def test_text_encodings(tmp_path, encoding):
 @pytest.mark.parametrize(
     "name, data, message",
     [
-        ("scan.pdf", make_pdf("", ""), "scanned"),
+        ("blank.pdf", make_pdf("", ""), "no text"),
         ("bad.pdf", b"not a pdf", "could not be read"),
         ("bad.docx", b"not a docx", "could not be read"),
         ("empty.txt", b"  \n ", "no text"),

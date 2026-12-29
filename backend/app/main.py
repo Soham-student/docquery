@@ -11,6 +11,7 @@ from typing import Annotated
 
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
+from langchain_core.documents import Document
 from langchain_core.language_models import BaseChatModel
 from pydantic import BaseModel, StringConstraints
 from qdrant_client import QdrantClient
@@ -27,7 +28,7 @@ from app.answering import (
 from app.config import Settings
 from app.db import Database
 from app.indexing import index_document
-from app.parsing import PARSERS
+from app.parsing import FILE_TYPES
 from app.retrieval import Models, SearchIndex
 
 log = logging.getLogger(__name__)
@@ -52,6 +53,19 @@ def event(name: str, data) -> str:
     return f"event: {name}\ndata: {json.dumps(data)}\n\n"
 
 
+def as_sources(passages: list[Document]) -> list[dict]:
+    return [
+        {
+            "number": number,
+            "document_id": p.metadata["document_id"],
+            "filename": p.metadata["filename"],
+            "page": p.metadata["page"],
+            "text": p.page_content,
+        }
+        for number, p in enumerate(passages, 1)
+    ]
+
+
 def create_app(
     settings: Settings | None = None,
     index: SearchIndex | None = None,
@@ -67,8 +81,10 @@ def create_app(
         Models(settings.data_dir / "models"),
     )
 
+    # Load models now, so the first question doesn't wait for a download.
+    index.models.late.model  # noqa: B018
     if settings.search_mode == "hybrid_rerank":
-        index.models.reranker  # noqa: B018 - load now, so the first question doesn't wait for a download
+        index.models.reranker  # noqa: B018
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
@@ -86,6 +102,12 @@ def create_app(
         if not (collection := db.collection(collection_id)):
             raise HTTPException(404, "That collection no longer exists.")
         return collection
+
+    if index.is_new:
+        for document in db.reopen_documents():
+            app.state.indexer.submit(
+                index_document, db, index, document, stored_file(document)
+            )
 
     @app.get("/api/health")
     def health():
@@ -125,7 +147,7 @@ def create_app(
     def upload_document(collection_id: str, file: UploadFile):
         require_collection(collection_id)
         filename = Path((file.filename or "").replace("\\", "/")).name[-200:]
-        if Path(filename).suffix.lower() not in PARSERS:
+        if Path(filename).suffix.lower() not in FILE_TYPES:
             raise HTTPException(
                 415, "Only PDF, DOCX, Markdown and TXT files are supported."
             )
@@ -182,6 +204,12 @@ def create_app(
         require_collection(collection_id)
         db.clear_exchanges(collection_id)
 
+    @app.get("/api/collections/{collection_id}/search")
+    def search(collection_id: str, q: _text(1000)):
+        """The passages alone, without asking the answer model."""
+        require_collection(collection_id)
+        return as_sources(index.search(collection_id, q, settings.search_mode))
+
     @app.post("/api/collections/{collection_id}/suggestions")
     def suggest(collection_id: str) -> list[str]:
         require_collection(collection_id)
@@ -211,16 +239,7 @@ def create_app(
                 "error", {"message": "Search failed. Check that Qdrant is running."}
             )
             return
-        sources = [
-            {
-                "number": number,
-                "document_id": p.metadata["document_id"],
-                "filename": p.metadata["filename"],
-                "page": p.metadata["page"],
-                "text": p.page_content,
-            }
-            for number, p in enumerate(passages, 1)
-        ]
+        sources = as_sources(passages)
         yield event("sources", sources)
         if not passages:
             yield event("token", NOT_FOUND)

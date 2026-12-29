@@ -53,9 +53,16 @@ def index_document(
     db: Database, index: SearchIndex, document: dict, path: Path
 ) -> None:
     document_id = document["id"]
+
+    def on_scan(done: int, total: int) -> None:
+        if not db.set_progress(
+            document_id, f"Reading scanned page {done + 1} of {total}"
+        ):
+            raise ParseError("This file was deleted.")
+
     try:
         passages = split_pages(
-            parse(path), document["collection_id"], document_id, document["filename"],
+            parse(path, on_scan), document["collection_id"], document_id, document["filename"],
             index.models.count_tokens,
         )  # fmt: skip
         index.add(passages)

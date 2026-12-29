@@ -7,6 +7,7 @@ model is called. The index is kept in data/eval-index and rebuilt when the
 corpus or the splitting settings change.
 """
 
+import argparse
 import hashlib
 import json
 import re
@@ -19,7 +20,7 @@ from langchain_core.documents import Document
 from qdrant_client import QdrantClient
 
 from app import indexing, retrieval
-from app.config import ROOT
+from app.config import ROOT, Settings
 from app.parsing import parse
 
 HERE = Path(__file__).parent
@@ -33,7 +34,7 @@ def load(name: str) -> list[dict]:
 QUESTIONS = load("questions.jsonl")
 # Written after the first settings were chosen. It has since been used to pick PASSAGES = 8.
 NEW_QUESTIONS = load("questions_holdout.jsonl")
-MODES = ["dense", "hybrid", "hybrid_rerank"]
+MODES = ["dense", "hybrid", "hybrid_rerank", "hybrid_colbert"]
 K = retrieval.PASSAGES
 
 
@@ -58,7 +59,11 @@ def open_index(
         )
     ]
     state = json.dumps(
-        [retrieval.DENSE_MODEL, [p.model_dump(mode="json") for p in passages]]
+        [
+            retrieval.DENSE_MODEL,
+            retrieval.LATE_MODEL,
+            [p.model_dump(mode="json") for p in passages],
+        ]
     )
     key = hashlib.sha256(state.encode()).hexdigest()[:16]
     folder = ROOT / "data" / "eval-index"
@@ -74,6 +79,11 @@ def open_index(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--at-least", type=int, metavar="N", help="check only the default search"
+    )
+    minimum = parser.parse_args().at_least
     models = retrieval.Models(ROOT / "data" / "models")
     index, passages = open_index(models)
     everything = QUESTIONS + NEW_QUESTIONS
@@ -84,6 +94,13 @@ def main() -> None:
         raise SystemExit(
             "No single passage contains the quote for:\n  " + "\n  ".join(missing)
         )
+    if minimum:
+        found = measure(index, Settings(_env_file=None).search_mode, everything)
+        if found < minimum:
+            raise SystemExit(
+                f"Search got worse: {found}/{len(everything)}, expected {minimum}."
+            )
+        return
     print(f"{len(passages)} passages")
     for title, questions in {"Original": QUESTIONS, "New": NEW_QUESTIONS}.items():
         exact = sum(q["kind"] == "exact" for q in questions)
@@ -96,7 +113,7 @@ def main() -> None:
             measure(index, mode, questions)
 
 
-def measure(index: retrieval.SearchIndex, mode: str, questions: list[dict]) -> None:
+def measure(index: retrieval.SearchIndex, mode: str, questions: list[dict]) -> int:
     index.search("eval", "warm up", mode)
     ranks, times = [], []
     for item in questions:
@@ -116,6 +133,7 @@ def measure(index: retrieval.SearchIndex, mode: str, questions: list[dict]) -> N
         f"| {statistics.median(times) * 1000:.0f} ms |",
         flush=True,
     )
+    return exact + meaning
 
 
 if __name__ == "__main__":

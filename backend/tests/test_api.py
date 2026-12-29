@@ -58,9 +58,21 @@ def test_model_failure_is_reported(client, collection, upload, replies):
     assert name == "error" and "limit" in data["message"]
 
 
-def test_scanned_pdf_reports_why(client, collection, upload):
-    document = upload(collection, "scan.pdf", make_pdf(""))
-    assert document["status"] == "failed" and "scanned" in document["error"]
+def test_blank_pdf_reports_why(client, collection, upload):
+    document = upload(collection, "blank.pdf", make_pdf(""))
+    assert document["status"] == "failed" and "no text" in document["error"]
+
+
+def test_search_without_an_answer(client, collection, upload):
+    upload(collection, "a.pdf", make_pdf("The warranty lasts two years."))
+    url = f"/api/collections/{collection}/search"
+    [found] = client.get(url, params={"q": "warranty"}).json()
+    assert (found["number"], found["filename"], found["page"]) == (1, "a.pdf", 1)
+    assert client.get(url, params={"q": " "}).status_code == 422
+    assert (
+        client.get("/api/collections/missing/search", params={"q": "x"}).status_code
+        == 404
+    )
 
 
 def test_rejected_uploads(client, collection, upload):

@@ -85,7 +85,7 @@ export function PdfPage({ documentId, page, passage }: Props) {
     <>
       {state === "loading" && <p className="note">Opening the page…</p>}
       {state === "failed" && <p className="note">This page couldn't be opened. The text above is still exact.</p>}
-      {state === "unmarked" && <p className="note">The passage is on this page, but couldn't be highlighted.</p>}
+      {state === "unmarked" && <p className="note">The passage is on this page, but can't be highlighted. Scanned pages have no text to mark.</p>}
       <div className="pdf" tabIndex={0} role="group" aria-label={`Page ${page}`} hidden={state === "failed"}>
         <canvas ref={canvas} role="img" aria-label={`Page ${page} of the PDF. The passage is quoted above.`} />
       </div>

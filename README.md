@@ -2,7 +2,7 @@
 
 Ask questions about your files and check every answer against its source.
 
-Upload PDF, DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, and for PDFs, see it highlighted on the page. Your conversation is saved, and answers can be copied with their sources. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
+Upload PDF (including scans), DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, and for PDFs, see it highlighted on the page. Your conversation is saved, and answers can be copied with their sources. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
 
 Search runs on your computer. Only your question and the best-matching passages go to a cloud model (Gemini or Groq, both with free plans).
 
@@ -15,7 +15,7 @@ cp .env.example .env      # then add your key
 docker compose up --build
 ```
 
-Open http://localhost:8080. The first start downloads about 200 MB of search models.
+Open http://localhost:8080. The first start downloads about 300 MB of search models.
 
 **Privacy:** free API plans may use what you send for training. Google's free Gemini plan says it does. Don't add private files.
 
@@ -24,44 +24,47 @@ Open http://localhost:8080. The first start downloads about 200 MB of search mod
 ```mermaid
 flowchart LR
   subgraph Adding a file
-    F[File] --> T[Text and page numbers] --> S[200-token passages] --> E[Meaning and keyword vectors]
+    F[File] --> T[Text and page numbers, OCR for scans] --> S[200-token passages] --> E[Meaning, keyword and per-word vectors]
   end
   E --> Q[(Qdrant)]
   subgraph Asking a question
-    A[Question] --> H[Hybrid search, top 20] --> R[Rerank, top 8] --> M[Cloud model] --> C[Citation check] --> W[Streamed answer]
+    A[Question] --> H[Hybrid search, top 20] --> R[ColBERT rerank, top 8] --> M[Cloud model] --> C[Citation check] --> W[Streamed answer]
   end
   Q --> H
 ```
 
 - **Hybrid search** combines meaning (`bge-small-en-v1.5`) with keywords (BM25), so both paraphrases and exact codes like `GV.SC-04` can be found.
-- **Reranking** has a second local model (`ms-marco-MiniLM-L-6-v2`) read the question and each of 20 candidates together, then keeps the best eight.
+- **ColBERT reranking** (`answerai-colbert-small-v1`) compares the question with each of 20 candidates word by word and keeps the best eight. The passages' word vectors are made at upload, so this is quick when you ask.
+- **Scanned pages** are read with RapidOCR on your computer, up to 50 a file. Expect 5 to 20 seconds a page.
 - **Citation check** removes any citation number that doesn't match a passage the model was given. It proves the source exists, not that the model read it correctly, which is why the passage is one click away.
 - **Deleting a file** also removes its quoted text from saved answers. The answers themselves stay until you clear the chat.
 - **Untrusted files:** passages are marked as data and the model is told to ignore instructions inside them. This lowers the risk of prompt injection but can't rule it out.
 
-Built with LangChain, Qdrant, FastEmbed, FastAPI, SQLite, React and TypeScript.
+Built with LangChain, Qdrant, FastEmbed, RapidOCR, MCP, FastAPI, SQLite, React and TypeScript.
 
 ## Does the search work?
 
 I measured three search methods on questions about three NIST publications (139 pages). A result counts only if one of the eight passages sent to the model contains the exact supporting quote. The 40 original questions were used while choosing settings. The 22 new ones were written afterwards, as a fairer check.
 
-| Search | Original (40) | New (22) | Median time |
+| Search | Original (40) | New (22) | Time |
 |---|---|---|---|
-| Meaning only | 26 | 17 | 16 ms |
-| Hybrid | 27 | 13 | 31 ms |
-| **Hybrid + reranking** | **31** | **19** | **about 0.6 s** |
+| Meaning only | 26 | 17 | 0.04 s |
+| Hybrid | 27 | 13 | 0.08 s |
+| Hybrid + MiniLM reranking | 31 | 19 | 1.55 s |
+| **Hybrid + ColBERT reranking** | **30** | **18** | **0.25 s** |
 
 What this showed:
 
-- Hybrid search with reranking finds the right passage for 50 of 62 questions (81%).
-- It found the passage for every question about an exact code or name (21 of 21). Reworded questions are harder (29 of 41).
+- MiniLM reads the question and passage together, and found 50 of 62. ColBERT found 48, about six times faster. A gap of two is within the noise of a set this small, so I chose the faster one. Set `SEARCH_MODE=hybrid_rerank` for MiniLM.
+- Both found the passage for every question about an exact code or name (21 of 21). Reworded questions are harder.
 - Hybrid search without reranking did worse than meaning-only search on the new questions. Keywords help with codes, but can push good passages down when the wording differs. Reranking repairs that.
+- ColBERT isn't free: it roughly doubles the time to add a file.
 
 ### What didn't help
 
 | Idea | Original, top 5 (40) | New, top 5 (22) |
 |---|---|---|
-| **Current setup** | **31** | **16** |
+| **MiniLM setup these were tested against** | **31** | **16** |
 | Rerank 40 candidates instead of 20 | 31 | 15 |
 | Add the document title to each passage | 28 | 15 |
 | Titles, and rerank 40 | 33 | 16 |
@@ -71,7 +74,7 @@ What this showed:
 
 Titles with 40 candidates gained two on the original questions and none on the new ones, for twice the reranking time, so I left it out. The one change that did help was sending the model eight passages instead of five: 19 instead of 16 on the new questions, with no extra search time.
 
-Reranking first took 9.8 seconds a question on a busy laptop running on battery. Halving passages from 400 to 200 tokens and using 2 processor threads instead of 16 cut that to 1.7 seconds with the same accuracy, and to about 0.6 seconds when the laptop isn't busy.
+Reranking first took 9.8 seconds a question on a busy laptop running on battery. Halving passages from 400 to 200 tokens and using 2 processor threads instead of 16 cut that to 1.7 seconds with the same accuracy, and to about 0.6 seconds when the laptop isn't busy. ColBERT came after that.
 
 Read these numbers with care: 62 questions is a small set, so a difference of one or two means little, and the choice of eight passages was made using the new questions. Times are from an i5-13500H.
 
@@ -82,9 +85,19 @@ uv run python -m eval.run_retrieval   # search quality, no API key needed
 uv run python -m eval.run_answers     # 10 real answers to read by hand, uses your quota
 ```
 
+## Use it from Claude or another AI app
+
+DocQuery includes a read-only [MCP](https://modelcontextprotocol.io) server, so an AI app can search your files itself. It needs [uv](https://docs.astral.sh/uv/) and a running DocQuery, but no API key. For Claude Code, run this in the project folder:
+
+```sh
+claude mcp add docquery -- uv run --script "$PWD/mcp-server/server.py"
+```
+
+The passages it finds go to whichever AI app you connect.
+
 ## Limits
 
-- Scanned PDFs are rejected, since there is no text recognition.
+- Scanned pages with poor print or handwriting may be misread, and can't be highlighted on the page.
 - Tables in PDFs may lose their layout.
 - Follow-ups use the last question to search and the last three answers for context, so "why?" works but a reference far back in the chat may not.
 - The search models are for English.
@@ -97,7 +110,10 @@ docker compose up -d qdrant
 cd backend && uv run uvicorn app.main:create_app --factory --reload
 cd frontend && npm install && npm run dev      # http://localhost:5173
 cd backend && uv run pytest                    # no API key or Docker needed
+uv run --script mcp-server/check.py                # the MCP server
 cd frontend && npm test                         # which line of a source gets marked
 ```
+
+GitHub Actions runs all of this on every change, and fails if search drops below 46 of 62.
 
 The test documents in `backend/eval/corpus` are works of the US National Institute of Standards and Technology: AI RMF 1.0 (AI 100-1), Cybersecurity Framework 2.0 (CSWP 29) and Zero Trust Architecture (SP 800-207).

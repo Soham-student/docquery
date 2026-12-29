@@ -1,15 +1,24 @@
 """Turn an uploaded file into plain text, keeping page numbers where they exist."""
 
 import codecs
+import io
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import docx
+import numpy as np
+import pypdfium2 as pdfium
+import pypdfium2.raw as pdfium_raw
 from docx.table import Table
 from pypdf import PdfReader
+from rapidocr import RapidOCR
 
 MAX_UNPACKED_BYTES = 200 * 1024 * 1024
+# A page takes 5 to 20 seconds on a laptop, and other files wait their turn.
+MAX_SCANNED_PAGES = 50
 
 
 class ParseError(Exception):
@@ -22,10 +31,14 @@ class Page:
     page: int | None = None
 
 
-def parse(path: Path) -> list[Page]:
+OnScan = Callable[[int, int], None]
+
+
+def parse(path: Path, on_scan: OnScan = lambda done, total: None) -> list[Page]:
+    """`on_scan` hears about progress before each scanned page, and may raise ParseError to stop."""
     kind = path.suffix.lower()
     try:
-        pages = PARSERS[kind](path)
+        pages = _pdf(path, on_scan) if kind == ".pdf" else PARSERS[kind](path)
     except ParseError:
         raise
     except Exception as error:
@@ -34,23 +47,55 @@ def parse(path: Path) -> list[Page]:
         ) from error
     pages = [page for page in pages if page.text.strip()]
     if not pages:
-        if kind == ".pdf":
-            raise ParseError(
-                "No text found. This looks like a scanned PDF, which isn't supported."
-            )
         raise ParseError("This file has no text in it.")
     return pages
 
 
-def _pdf(path: Path) -> list[Page]:
-    reader = PdfReader(path)
+def _pdf(path: Path, on_scan: OnScan) -> list[Page]:
+    # Read into memory so the file can be deleted meanwhile, which Windows would otherwise block.
+    data = path.read_bytes()
+    reader = PdfReader(io.BytesIO(data))
     if reader.is_encrypted and not reader.decrypt(""):
         raise ParseError(
             "This PDF is password-protected. Remove the password and try again."
         )
-    return [
+    pages = [
         Page(page.extract_text(), number) for number, page in enumerate(reader.pages, 1)
     ]
+    empty = [page for page in pages if not page.text.strip()]
+    if not empty:
+        return pages
+
+    pdf = pdfium.PdfDocument(data)
+    try:
+        scans = [page for page in empty if _has_picture(pdf[page.page - 1])]
+        if len(scans) > MAX_SCANNED_PAGES:
+            raise ParseError(
+                f"This PDF has {len(scans)} scanned pages. The limit is {MAX_SCANNED_PAGES}, "
+                "so split it into smaller files."
+            )
+        for done, page in enumerate(scans):
+            on_scan(done, len(scans))
+            sheet = pdf[page.page - 1]
+            # 150 dots per inch reads well, but an oversized page must not fill the memory.
+            scale = min(150 / 72, 2500 / max(sheet.get_size()))
+            page.text = read_picture(sheet.render(scale=scale).to_numpy())
+    finally:
+        pdf.close()
+    return pages
+
+
+def _has_picture(page: pdfium.PdfPage) -> bool:
+    return any(True for _ in page.get_objects(filter=[pdfium_raw.FPDF_PAGEOBJ_IMAGE]))
+
+
+@cache
+def _ocr() -> RapidOCR:
+    return RapidOCR(params={"EngineConfig.onnxruntime.intra_op_num_threads": 2})
+
+
+def read_picture(image: np.ndarray) -> str:
+    return "\n".join(_ocr()(image).txts or [])
 
 
 def _docx(path: Path) -> list[Page]:
@@ -81,4 +126,5 @@ def _text(path: Path) -> list[Page]:
         return [Page(data.decode("cp1252", errors="replace"))]
 
 
-PARSERS = {".pdf": _pdf, ".docx": _docx, ".md": _text, ".txt": _text}
+PARSERS = {".docx": _docx, ".md": _text, ".txt": _text}
+FILE_TYPES = {".pdf", *PARSERS}
