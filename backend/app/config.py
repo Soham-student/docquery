@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=ROOT / ".env", extra="ignore")
 
     llm_model: str = "google_genai:gemini-3.8-flash"
+    # Used when the first model is busy, which is common on free plans. Empty turns it off.
+    backup_model: str = "google_genai:gemini-3.5-flash-lite"
     google_api_key: str = ""
     groq_api_key: str = ""
     qdrant_url: str = "http://127.0.0.1:6333"

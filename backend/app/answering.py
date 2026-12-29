@@ -7,6 +7,7 @@ from langchain.chat_models import init_chat_model
 from langchain_core.documents import Document
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+from langchain_core.runnables import Runnable
 
 from app.config import Settings
 
@@ -30,18 +31,35 @@ class DailyLimit(Exception):
     """The message is shown to the user."""
 
 
-def make_model(settings: Settings) -> BaseChatModel:
-    provider = settings.llm_model.split(":", 1)[0]
-    key = {"google_genai": settings.google_api_key, "groq": settings.groq_api_key}.get(
-        provider
-    )
-    if key is None:
+KEY_NAMES = {"google_genai": "google_api_key", "groq": "groq_api_key"}
+
+
+def make_model(settings: Settings) -> Runnable:
+    main = _connect(settings.llm_model, settings)
+    try:
+        backups = (
+            [_connect(settings.backup_model, settings)] if settings.backup_model else []
+        )
+    except MissingKey:
+        backups = []
+    return with_backup(main, backups)
+
+
+def with_backup(main: Runnable, backups: list[Runnable]) -> Runnable:
+    """Try the backups if the main model fails before it has written anything."""
+    return main.with_fallbacks(backups) if backups else main
+
+
+def _connect(name: str, settings: Settings) -> BaseChatModel:
+    field = KEY_NAMES.get(name.split(":", 1)[0])
+    if field is None:
         raise MissingKey("LLM_MODEL must start with google_genai: or groq:")
-    if not key:
-        name = "GOOGLE_API_KEY" if provider == "google_genai" else "GROQ_API_KEY"
-        raise MissingKey(f"No API key set. Add {name} to the .env file and restart.")
+    if not (key := getattr(settings, field)):
+        raise MissingKey(
+            f"No API key set. Add {field.upper()} to the .env file and restart."
+        )
     return init_chat_model(
-        settings.llm_model, api_key=key, timeout=60, max_retries=1, max_tokens=4096
+        name, api_key=key, timeout=30, max_retries=1, max_tokens=4096
     )
 
 
@@ -118,6 +136,13 @@ def explain_error(error: Exception) -> str:
         return "The free API limit has been reached. Wait a minute, or until tomorrow if it persists."
     if "api key" in text or "api_key" in text or "401" in text or "403" in text:
         return "The answer model rejected the API key. Check it in the .env file."
+    if (
+        "503" in text
+        or "unavailable" in text
+        or "timed out" in text
+        or "timeout" in text
+    ):
+        return "The answer model is too busy right now. Try again in a minute."
     if "404" in text:
         return "The answer model wasn't found. Check LLM_MODEL in the .env file."
     return "The answer model couldn't be reached. Try again."

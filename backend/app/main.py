@@ -12,7 +12,7 @@ from typing import Annotated
 from fastapi import FastAPI, HTTPException, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from langchain_core.documents import Document
-from langchain_core.language_models import BaseChatModel
+from langchain_core.runnables import Runnable
 from pydantic import BaseModel, StringConstraints
 from qdrant_client import QdrantClient
 
@@ -70,7 +70,7 @@ def as_sources(passages: list[Document]) -> list[dict]:
 def create_app(
     settings: Settings | None = None,
     index: SearchIndex | None = None,
-    model_factory: Callable[[], BaseChatModel] | None = None,
+    model_factory: Callable[[], Runnable] | None = None,
 ) -> FastAPI:
     settings = settings or Settings()
     model_factory = model_factory or (lambda: make_model(settings))
@@ -99,7 +99,7 @@ def create_app(
     def stored_file(document: dict) -> Path:
         return uploads / (document["id"] + Path(document["filename"]).suffix.lower())
 
-    def ask_model() -> BaseChatModel:
+    def ask_model() -> Runnable:
         model = model_factory()
         if not db.use_request(settings.daily_requests):
             raise DailyLimit(
