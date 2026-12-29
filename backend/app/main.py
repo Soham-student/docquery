@@ -18,6 +18,7 @@ from qdrant_client import QdrantClient
 
 from app.answering import (
     NOT_FOUND,
+    DailyLimit,
     build_messages,
     check_citations,
     explain_error,
@@ -97,6 +98,15 @@ def create_app(
 
     def stored_file(document: dict) -> Path:
         return uploads / (document["id"] + Path(document["filename"]).suffix.lower())
+
+    def ask_model() -> BaseChatModel:
+        model = model_factory()
+        if not db.use_request(settings.daily_requests):
+            raise DailyLimit(
+                f"DocQuery's own daily limit of {settings.daily_requests} requests is used up. "
+                "It resets at midnight UTC. Change it with DAILY_REQUESTS in the .env file."
+            )
+        return model
 
     def require_collection(collection_id: str) -> dict:
         if not (collection := db.collection(collection_id)):
@@ -217,7 +227,7 @@ def create_app(
             raise HTTPException(409, "Add a file first.")
         try:
             return parse_suggestions(
-                model_factory().invoke(suggestion_messages(passages)).text
+                ask_model().invoke(suggestion_messages(passages)).text
             )
         except Exception as error:
             raise HTTPException(502, explain_error(error)) from error
@@ -248,7 +258,7 @@ def create_app(
         cited: set[int] = set()
         written = ""
         try:
-            stream = model_factory().stream(build_messages(question, passages, earlier))
+            stream = ask_model().stream(build_messages(question, passages, earlier))
             for text in check_citations((c.text for c in stream), len(passages), cited):
                 written += text
                 yield event("token", text)

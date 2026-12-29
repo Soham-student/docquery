@@ -4,6 +4,7 @@ import json
 import sqlite3
 import uuid
 from contextlib import closing
+from datetime import UTC, datetime
 from pathlib import Path
 
 SCHEMA = """
@@ -24,6 +25,10 @@ CREATE TABLE IF NOT EXISTS documents (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     UNIQUE (collection_id, sha256)
 );
+CREATE TABLE IF NOT EXISTS usage (
+    day TEXT PRIMARY KEY,
+    requests INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS exchanges (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     collection_id TEXT NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
@@ -33,6 +38,10 @@ CREATE TABLE IF NOT EXISTS exchanges (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 """
+
+
+def today() -> str:
+    return datetime.now(UTC).date().isoformat()
 
 
 class Database:
@@ -63,6 +72,16 @@ class Database:
     def _all(self, sql: str, *params) -> list[dict]:
         with closing(self._connect()) as db:
             return [dict(row) for row in db.execute(sql, params)]
+
+    def use_request(self, limit: int) -> bool:
+        """Count one request to the answer model. False means today's limit is used up."""
+        day = today()
+        self._run("INSERT OR IGNORE INTO usage (day, requests) VALUES (?, 0)", day)
+        return 0 < self._run(
+            "UPDATE usage SET requests = requests + 1 WHERE day = ? AND requests < ?",
+            day,
+            limit,
+        )
 
     def collections(self) -> list[dict]:
         return self._all("SELECT * FROM collections ORDER BY created_at, rowid")

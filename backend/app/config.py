@@ -17,4 +17,6 @@ class Settings(BaseSettings):
     qdrant_url: str = "http://127.0.0.1:6333"
     data_dir: Path = ROOT / "data"
     max_upload_mb: int = 20
+    # A safety net against surprise costs. Every answer or set of suggestions is one request.
+    daily_requests: int = 50
     search_mode: SearchMode = "hybrid_colbert"

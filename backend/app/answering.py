@@ -26,6 +26,10 @@ class MissingKey(Exception):
     """The message is shown to the user."""
 
 
+class DailyLimit(Exception):
+    """The message is shown to the user."""
+
+
 def make_model(settings: Settings) -> BaseChatModel:
     provider = settings.llm_model.split(":", 1)[0]
     key = {"google_genai": settings.google_api_key, "groq": settings.groq_api_key}.get(
@@ -36,7 +40,9 @@ def make_model(settings: Settings) -> BaseChatModel:
     if not key:
         name = "GOOGLE_API_KEY" if provider == "google_genai" else "GROQ_API_KEY"
         raise MissingKey(f"No API key set. Add {name} to the .env file and restart.")
-    return init_chat_model(settings.llm_model, api_key=key, timeout=60, max_retries=1)
+    return init_chat_model(
+        settings.llm_model, api_key=key, timeout=60, max_retries=1, max_tokens=4096
+    )
 
 
 def _tag(passages: list[Document]) -> str:
@@ -105,7 +111,7 @@ def check_citations(
 
 
 def explain_error(error: Exception) -> str:
-    if isinstance(error, MissingKey):
+    if isinstance(error, (MissingKey, DailyLimit)):
         return str(error)
     text = f"{getattr(error, 'status_code', '')} {error}".lower()
     if "429" in text or "resource_exhausted" in text or "rate limit" in text:
