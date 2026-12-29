@@ -175,6 +175,9 @@ figcaption { margin-top: 0.75rem; font-size: 0.875rem; text-align: right; }
 .invite { margin-bottom: 1.5rem; font-size: clamp(2rem, 5vw, 2.75rem); font-weight: 780; letter-spacing: -0.02em; text-align: center; }
 .chat:not(.fresh) .thread { flex: 1; }
 article { margin-bottom: 2.5rem; }
+article { align-content: start; scroll-margin-top: 1rem; }
+/* Room to bring the newest question to the top, less the question box and the note below it. */
+article:last-of-type:not(:first-of-type) { min-height: calc(100dvh - 12rem); }
 article h2 { margin-bottom: 0.75rem; font-size: 1.5rem; }
 .answer { font-size: 1.1875rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .answer-error { margin-top: 0.75rem; color: var(--alert); font-weight: 600; }

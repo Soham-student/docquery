@@ -16,16 +16,19 @@ type Props = {
 
 export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest }: Props) {
   const [question, setQuestion] = useState("");
-  const end = useRef<HTMLDivElement>(null);
+  const thread = useRef<HTMLDivElement>(null);
   const last = exchanges.at(-1);
   const busy = last?.state === "searching" || last?.state === "writing";
   const ready = files.some((f) => f.status === "ready");
   const reading = adding || files.some((f) => f.status === "indexing");
 
-  // Braces matter: newer browsers return a promise here, which React would treat as clean-up.
+  // Bring each new question to the top, so its answer isn't hidden behind the question box.
   useEffect(() => {
-    if (last) end.current?.scrollIntoView({ block: "nearest" });
-  }, [last?.id, last?.answer]);
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    thread.current
+      ?.querySelector("article:last-of-type")
+      ?.scrollIntoView({ block: "start", behavior: calm ? "auto" : "smooth" });
+  }, [last?.id]);
 
   function submit(event?: FormEvent) {
     event?.preventDefault();
@@ -49,7 +52,7 @@ export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest
   return (
     <main className={exchanges.length ? "chat" : "chat fresh"}>
       {!exchanges.length && <h2 className="invite">What do you want to know?</h2>}
-      <div className="thread">
+      <div className="thread" ref={thread}>
         {exchanges.map((exchange) => (
           <Answer
             key={exchange.id}
@@ -58,7 +61,6 @@ export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest
             fileCount={files.filter((f) => f.status === "ready").length}
           />
         ))}
-        <div ref={end} />
       </div>
       <form className="ask" onSubmit={submit}>
         <textarea

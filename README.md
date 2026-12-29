@@ -2,7 +2,9 @@
 
 Ask questions about your files and check every answer against its source.
 
-![An answer with its source open beside it](docs/screenshot.png)
+[![An answer with its source open beside it](docs/screenshot.png)](docs/demo.mp4)
+
+[Watch the demo](docs/demo.mp4) (68 seconds, captions, no sound)
 
 Upload PDF (including scans), DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, and for PDFs, see it highlighted on the page. Your conversation is saved, and answers can be copied with their sources. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
 
