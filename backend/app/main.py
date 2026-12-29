@@ -24,6 +24,7 @@ from app.answering import (
     explain_error,
     make_model,
     parse_suggestions,
+    stream_text,
     suggestion_messages,
 )
 from app.config import Settings
@@ -227,7 +228,7 @@ def create_app(
             raise HTTPException(409, "Add a file first.")
         try:
             return parse_suggestions(
-                ask_model().invoke(suggestion_messages(passages)).text
+                "".join(stream_text(ask_model(), suggestion_messages(passages)))
             )
         except Exception as error:
             raise HTTPException(502, explain_error(error)) from error
@@ -258,8 +259,10 @@ def create_app(
         cited: set[int] = set()
         written = ""
         try:
-            stream = ask_model().stream(build_messages(question, passages, earlier))
-            for text in check_citations((c.text for c in stream), len(passages), cited):
+            stream = stream_text(
+                ask_model(), build_messages(question, passages, earlier)
+            )
+            for text in check_citations(stream, len(passages), cited):
                 written += text
                 yield event("token", text)
         except Exception as error:  # noqa: BLE001 - any provider error becomes a message

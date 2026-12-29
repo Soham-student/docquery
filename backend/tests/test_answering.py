@@ -1,5 +1,7 @@
+import httpx
 import pytest
 from langchain_core.documents import Document
+from langchain_core.messages import AIMessage
 from langchain_core.runnables import RunnableLambda
 
 from app.answering import (
@@ -8,6 +10,7 @@ from app.answering import (
     check_citations,
     explain_error,
     make_model,
+    stream_text,
     with_backup,
 )
 from app.config import Settings
@@ -82,3 +85,42 @@ def test_a_busy_model_is_explained():
     assert "busy" in explain_error(Exception("503 UNAVAILABLE high demand"))
     assert "busy" in explain_error(TimeoutError("The read operation timed out"))
     assert "busy" in explain_error(Exception("504 DEADLINE_EXCEEDED"))
+
+
+class Flaky:
+    """Fails to connect a number of times, optionally after some text."""
+
+    def __init__(self, failures, text_first=False):
+        self.failures, self.text_first, self.tries = failures, text_first, 0
+
+    def stream(self, messages):
+        self.tries += 1
+        if self.text_first:
+            yield AIMessage("Two ")
+        if self.tries <= self.failures:
+            raise httpx.ConnectError("[SSL: TLSV1_ALERT_PROTOCOL_VERSION]")
+        yield AIMessage("years")
+
+
+@pytest.fixture
+def no_waiting(monkeypatch):
+    monkeypatch.setattr("app.answering.time.sleep", lambda seconds: None)
+
+
+def test_a_dropped_connection_is_tried_again(no_waiting):
+    assert "".join(stream_text(Flaky(2), [])) == "years"
+
+
+def test_it_gives_up_after_three_tries(no_waiting):
+    model = Flaky(9)
+    with pytest.raises(httpx.ConnectError) as caught:
+        list(stream_text(model, []))
+    assert model.tries == 3
+    assert "internet connection" in explain_error(caught.value)
+
+
+def test_text_is_never_repeated(no_waiting):
+    model = Flaky(1, text_first=True)
+    with pytest.raises(httpx.ConnectError):
+        list(stream_text(model, []))
+    assert model.tries == 1
