@@ -24,12 +24,17 @@ from app.parsing import parse
 
 HERE = Path(__file__).parent
 CORPUS = sorted((HERE / "corpus").glob("*.pdf"))
-QUESTIONS = [
-    json.loads(line)
-    for line in (HERE / "questions.jsonl").read_text("utf-8").splitlines()
-]
+
+
+def load(name: str) -> list[dict]:
+    return [json.loads(line) for line in (HERE / name).read_text("utf-8").splitlines()]
+
+
+QUESTIONS = load("questions.jsonl")
+# Written after the first settings were chosen. It has since been used to pick PASSAGES = 8.
+NEW_QUESTIONS = load("questions_holdout.jsonl")
 MODES = ["dense", "hybrid", "hybrid_rerank"]
-K = 5
+K = retrieval.PASSAGES
 
 
 def squash(text: str) -> str:
@@ -71,48 +76,46 @@ def open_index(
 def main() -> None:
     models = retrieval.Models(ROOT / "data" / "models")
     index, passages = open_index(models)
+    everything = QUESTIONS + NEW_QUESTIONS
     missing = [
-        q["question"] for q in QUESTIONS if not any(contains(p, q) for p in passages)
+        q["question"] for q in everything if not any(contains(p, q) for p in passages)
     ]
     if missing:
         raise SystemExit(
             "No single passage contains the quote for:\n  " + "\n  ".join(missing)
         )
-
-    kinds = ["exact", "meaning"]
-    counts = {kind: sum(q["kind"] == kind for q in QUESTIONS) for kind in kinds}
-    print(f"{len(passages)} passages, {len(QUESTIONS)} questions {counts}\n")
-    print(
-        f"| Search | Hit@{K} | Hit@{K} exact | Hit@{K} meaning | MRR@{K} | Median time |"
-    )
-    print("|---|---|---|---|---|---|")
-    misses = {}
-    for mode in MODES:
-        index.search("eval", "warm up", mode)
-        ranks, times = [], []
-        for item in QUESTIONS:
-            start = time.perf_counter()
-            found = index.search("eval", item["question"], mode, K)
-            times.append(time.perf_counter() - start)
-            ranks.append(
-                next((i for i, p in enumerate(found, 1) if contains(p, item)), 0)
-            )
-        misses[mode] = [q["question"] for q, rank in zip(QUESTIONS, ranks) if not rank]
-
-        def hits(kind=None, ranks=ranks):
-            chosen = [
-                r > 0 for q, r in zip(QUESTIONS, ranks) if kind in (None, q["kind"])
-            ]
-            return f"{sum(chosen)}/{len(chosen)}"
-
-        mrr = sum(1 / r for r in ranks if r) / len(ranks)
+    print(f"{len(passages)} passages")
+    for title, questions in {"Original": QUESTIONS, "New": NEW_QUESTIONS}.items():
+        exact = sum(q["kind"] == "exact" for q in questions)
+        print(f"\n{title} questions: {len(questions)} ({exact} exact)\n")
         print(
-            f"| {mode} | {hits()} | {hits('exact')} | {hits('meaning')} | {mrr:.2f} "
-            f"| {statistics.median(times) * 1000:.0f} ms |",
-            flush=True,
+            f"| Search | Top 5 | Top {K} | Top {K} exact | Top {K} meaning | MRR@{K} | Time |"
         )
-    for mode, questions in misses.items():
-        print(f"\nMissed by {mode}:", *questions, sep="\n  ")
+        print("|---|---|---|---|---|---|---|")
+        for mode in MODES:
+            measure(index, mode, questions)
+
+
+def measure(index: retrieval.SearchIndex, mode: str, questions: list[dict]) -> None:
+    index.search("eval", "warm up", mode)
+    ranks, times = [], []
+    for item in questions:
+        start = time.perf_counter()
+        found = index.search("eval", item["question"], mode, K)
+        times.append(time.perf_counter() - start)
+        ranks.append(next((i for i, p in enumerate(found, 1) if contains(p, item)), 0))
+    kinds = [q["kind"] for q in questions]
+    top5 = sum(0 < r <= 5 for r in ranks)
+    exact, meaning = (
+        sum(r > 0 for r, kind in zip(ranks, kinds) if kind == wanted)
+        for wanted in ("exact", "meaning")
+    )
+    mrr = sum(1 / r for r in ranks if r) / len(ranks)
+    print(
+        f"| {mode} | {top5} | {exact + meaning} | {exact} | {meaning} | {mrr:.2f} "
+        f"| {statistics.median(times) * 1000:.0f} ms |",
+        flush=True,
+    )
 
 
 if __name__ == "__main__":

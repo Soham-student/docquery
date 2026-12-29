@@ -2,7 +2,7 @@
 
 Ask questions about your files and check every answer against its source.
 
-Upload PDF, DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, with its file and page. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
+Upload PDF, DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, and for PDFs, see it highlighted on the page. Your conversation is saved, and answers can be copied with their sources. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
 
 Search runs on your computer. Only your question and the best-matching passages go to a cloud model (Gemini or Groq, both with free plans).
 
@@ -28,35 +28,52 @@ flowchart LR
   end
   E --> Q[(Qdrant)]
   subgraph Asking a question
-    A[Question] --> H[Hybrid search, top 20] --> R[Rerank, top 5] --> M[Cloud model] --> C[Citation check] --> W[Streamed answer]
+    A[Question] --> H[Hybrid search, top 20] --> R[Rerank, top 8] --> M[Cloud model] --> C[Citation check] --> W[Streamed answer]
   end
   Q --> H
 ```
 
 - **Hybrid search** combines meaning (`bge-small-en-v1.5`) with keywords (BM25), so both paraphrases and exact codes like `GV.SC-04` can be found.
-- **Reranking** has a second local model (`ms-marco-MiniLM-L-6-v2`) read the question and each of 20 candidates together, then keeps the best five.
+- **Reranking** has a second local model (`ms-marco-MiniLM-L-6-v2`) read the question and each of 20 candidates together, then keeps the best eight.
 - **Citation check** removes any citation number that doesn't match a passage the model was given. It proves the source exists, not that the model read it correctly, which is why the passage is one click away.
+- **Deleting a file** also removes its quoted text from saved answers. The answers themselves stay until you clear the chat.
 - **Untrusted files:** passages are marked as data and the model is told to ignore instructions inside them. This lowers the risk of prompt injection but can't rule it out.
 
 Built with LangChain, Qdrant, FastEmbed, FastAPI, SQLite, React and TypeScript.
 
 ## Does the search work?
 
-I measured three search methods on 40 questions about three NIST publications (139 pages). A result counts only if one of the top five passages contains the exact supporting quote. "Exact" questions use a code or name from the text; "meaning" questions are deliberately reworded.
+I measured three search methods on questions about three NIST publications (139 pages). A result counts only if one of the eight passages sent to the model contains the exact supporting quote. The 40 original questions were used while choosing settings. The 22 new ones were written afterwards, as a fairer check.
 
-| Search | Found in top 5 | Exact (15) | Meaning (25) | MRR@5 | Median time |
-|---|---|---|---|---|---|
-| Meaning only | 24/40 | 12 | 12 | 0.33 | 43 ms |
-| Hybrid | 26/40 | 15 | 11 | 0.45 | 84 ms |
-| **Hybrid + reranking** | **31/40** | **15** | **16** | **0.63** | **1,744 ms** |
+| Search | Original (40) | New (22) | Median time |
+|---|---|---|---|
+| Meaning only | 26 | 17 | 16 ms |
+| Hybrid | 27 | 13 | 31 ms |
+| **Hybrid + reranking** | **31** | **19** | **about 0.6 s** |
 
 What this showed:
 
-- Keywords fixed every exact question that meaning-only search missed.
-- Reranking found five more answers for about 1.7 seconds. The cloud model takes time to reply anyway, so it is on by default. Set `SEARCH_MODE=hybrid` to turn it off.
-- Reranking first took 9.8 seconds a question. Halving passages from 400 to 200 tokens and using 2 processor threads instead of all 16 cut that to 1.7 seconds with the same 31/40.
+- Hybrid search with reranking finds the right passage for 50 of 62 questions (81%).
+- It found the passage for every question about an exact code or name (21 of 21). Reworded questions are harder (29 of 41).
+- Hybrid search without reranking did worse than meaning-only search on the new questions. Keywords help with codes, but can push good passages down when the wording differs. Reranking repairs that.
 
-Read these numbers with care: 40 questions is a small set, some are vague on purpose, and passage size was chosen using the same questions. Times are from a laptop (i5-13500H) running on battery.
+### What didn't help
+
+| Idea | Original, top 5 (40) | New, top 5 (22) |
+|---|---|---|
+| **Current setup** | **31** | **16** |
+| Rerank 40 candidates instead of 20 | 31 | 15 |
+| Add the document title to each passage | 28 | 15 |
+| Titles, and rerank 40 | 33 | 16 |
+| Different search model (`arctic-embed-s`) | 30 | 16 |
+| Different reranker (`jina-reranker-v1-turbo-en`) | 27 | 12 |
+| Blend reranker and search order | 27 | 14 |
+
+Titles with 40 candidates gained two on the original questions and none on the new ones, for twice the reranking time, so I left it out. The one change that did help was sending the model eight passages instead of five: 19 instead of 16 on the new questions, with no extra search time.
+
+Reranking first took 9.8 seconds a question on a busy laptop running on battery. Halving passages from 400 to 200 tokens and using 2 processor threads instead of 16 cut that to 1.7 seconds with the same accuracy, and to about 0.6 seconds when the laptop isn't busy.
+
+Read these numbers with care: 62 questions is a small set, so a difference of one or two means little, and the choice of eight passages was made using the new questions. Times are from an i5-13500H.
 
 Run it yourself from `backend/`:
 
@@ -69,7 +86,7 @@ uv run python -m eval.run_answers     # 10 real answers to read by hand, uses yo
 
 - Scanned PDFs are rejected, since there is no text recognition.
 - Tables in PDFs may lose their layout.
-- Each question stands alone; follow-ups like "why?" don't see earlier answers.
+- Follow-ups use the last question to search and the last three answers for context, so "why?" works but a reference far back in the chat may not.
 - The search models are for English.
 - There are no logins. It listens only on your own computer and isn't meant to be put on the internet as it is.
 

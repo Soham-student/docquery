@@ -23,6 +23,7 @@ RERANK_MODEL = "Xenova/ms-marco-MiniLM-L-6-v2"
 
 STORE = "passages"
 CANDIDATES = 20
+PASSAGES = 8
 
 # Measured on a 12-core laptop: 2 threads rerank more than twice as fast as the default of all cores.
 THREADS = 2
@@ -135,7 +136,7 @@ class SearchIndex:
         collection_id: str,
         question: str,
         mode: SearchMode,
-        k: int = 5,
+        k: int = PASSAGES,
         previous: str = "",
     ) -> list[Document]:
         """`previous` is the question before this one, so that "why?" finds something."""
