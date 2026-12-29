@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 296" role="img" font-family="system-ui,-apple-system,'Segoe UI',sans-serif"><title>Keywords find exact codes. Reranking helps with reworded questions.</title><desc>Meaning only: 19 of 21 exact, 24 of 41 reworded; Meaning + keywords: 21 of 21 exact, 19 of 41 reworded; + MiniLM reranking: 21 of 21 exact, 29 of 41 reworded; + ColBERT reranking (used): 21 of 21 exact, 27 of 41 reworded</desc><rect width="860" height="296" rx="8" fill="#ffffff"/><text x="28.0" y="40.0" font-size="20" fill="#17302f" font-weight="700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Keywords find exact codes. Reranking helps with reworded questions.</text>
+<text x="28.0" y="64.0" font-size="14" fill="#4a625f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Questions whose supporting passage was found. A full-length bar would be every question.</text>
+<text x="238.0" y="104.0" font-size="14" fill="#17302f" font-weight="700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Exact codes and names, of 21</text>
+<path fill="#a9bab7" d="M238.0 122h222.2a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-222.2z"/>
+<text x="472.2" y="137.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">19</text>
+<text x="224.0" y="137.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">Meaning only</text>
+<path fill="#a9bab7" d="M238.0 162h246.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-246.0z"/>
+<text x="496.0" y="177.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">21</text>
+<text x="224.0" y="177.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">Meaning + keywords</text>
+<path fill="#a9bab7" d="M238.0 202h246.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-246.0z"/>
+<text x="496.0" y="217.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">21</text>
+<text x="224.0" y="217.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">+ MiniLM reranking</text>
+<path fill="#008672" d="M238.0 242h246.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-246.0z"/>
+<text x="496.0" y="257.0" font-size="14" fill="#17302f" font-weight="700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">21</text>
+<text x="224.0" y="257.0" font-size="14" fill="#17302f" font-weight="700" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">+ ColBERT reranking (used)</text>
+<line x1="238.0" y1="114.0" x2="238.0" y2="270.0" stroke="#4a625f"/>
+<text x="550.0" y="104.0" font-size="14" fill="#17302f" font-weight="700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Reworded questions, of 41</text>
+<path fill="#a9bab7" d="M550.0 122h142.3a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-142.3z"/>
+<text x="704.3" y="137.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">24</text>
+<path fill="#a9bab7" d="M550.0 162h111.9a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-111.9z"/>
+<text x="673.9" y="177.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">19</text>
+<path fill="#a9bab7" d="M550.0 202h172.8a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-172.8z"/>
+<text x="734.8" y="217.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">29</text>
+<path fill="#008672" d="M550.0 242h160.6a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-160.6z"/>
+<text x="722.6" y="257.0" font-size="14" fill="#17302f" font-weight="700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">27</text>
+<line x1="550.0" y1="114.0" x2="550.0" y2="270.0" stroke="#4a625f"/></svg>

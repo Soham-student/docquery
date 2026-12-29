@@ -1,14 +1,39 @@
-# DocQuery
+<h1 align="center">DocQuery</h1>
 
-Ask questions about your files and check every answer against its source.
+<p align="center"><b>Ask your files a question. Check the answer.</b></p>
+
+<p align="center">
+  <a href="https://github.com/Soham-student/docquery/actions/workflows/checks.yml"><img alt="Checks" src="https://github.com/Soham-student/docquery/actions/workflows/checks.yml/badge.svg"></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-17302f">
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-React-17302f">
+  <img alt="Search runs locally" src="https://img.shields.io/badge/Search-runs_locally-008672">
+</p>
 
 [![An answer with its source open beside it](docs/screenshot.png)](docs/demo.mp4)
 
-[Watch the demo](docs/demo.mp4) (68 seconds, captions, no sound)
+<p align="center"><a href="docs/demo.mp4"><b>Watch the demo</b></a> (68 seconds, no sound) &nbsp;|&nbsp; <a href="SYSTEM_DESIGN.md"><b>System design</b></a> &nbsp;|&nbsp; <a href="#does-the-search-work"><b>Results</b></a></p>
+
+## What makes it different
+
+| | |
+|---|---|
+| **Answers you can check** | The source opens beside the answer with the closest wording marked. One click shows it in the original PDF. |
+| **Measured, not assumed** | Four search methods and six other ideas, tested on 62 questions. The ones that failed are listed too. |
+| **Local search** | Files are read, indexed and searched on your computer, including scanned pages. |
+| **Built to say "I couldn't find that"** | In a ten-question check, it refused all three questions the files couldn't answer. |
+| **Works with other AI apps** | A read-only MCP server lets apps like Claude search your files. |
 
 Upload PDF (including scans), DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, and for PDFs, see it highlighted on the page. Your conversation is saved, and answers can be copied with their sources. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
 
 Search runs on your computer. Only your question and the best-matching passages go to a cloud model (Gemini or Groq, both with free plans).
+
+## Screens
+
+| See the passage in the original PDF | Dark mode |
+|---|---|
+| ![A PDF page with the cited passage highlighted](docs/images/pdf-page.png) | ![An answer and its source in dark mode](docs/images/dark.png) |
+| **Start screen** | **Files** |
+| ![The start screen, with an example answer](docs/images/start.png) | ![The list of files in a collection](docs/images/files.png) |
 
 ## Run it
 
@@ -28,16 +53,19 @@ Open http://localhost:8080. The first start downloads about 300 MB of search mod
 ## How it works
 
 ```mermaid
-flowchart LR
-  subgraph Adding a file
-    F[File] --> T[Text and page numbers, OCR for scans] --> S[200-token passages] --> E[Meaning, keyword and per-word vectors]
+flowchart TB
+  subgraph add ["Adding a file"]
+    direction LR
+    file([File]) --> read["Read text<br/>OCR for scans"] --> split["Split into<br/>200-token passages"] --> embed["Make meaning, keyword<br/>and ColBERT vectors"]
   end
-  E --> Q[(Qdrant)]
-  subgraph Asking a question
-    A[Question] --> H[Hybrid search, top 20] --> R[ColBERT rerank, top 8] --> M[Cloud model] --> C[Citation check] --> W[Streamed answer]
+  subgraph ask ["Asking a question"]
+    direction LR
+    q([Question]) --> hybrid["Hybrid search<br/>top 20"] --> rerank["ColBERT rerank<br/>top 8"] --> model{{"Gemini<br/>(cloud)"}} --> check["Check<br/>citations"] --> out([Answer])
   end
-  Q --> H
+  add --> store[("Qdrant")] --> ask
 ```
+
+[SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) covers the architecture, data model, trade-offs, failure handling and scaling.
 
 - **Hybrid search** combines meaning (`bge-small-en-v1.5`) with keywords (BM25), so both paraphrases and exact codes like `GV.SC-04` can be found.
 - **ColBERT reranking** (`answerai-colbert-small-v1`) compares the question with each of 20 candidates word by word and keeps the best eight. The passages' word vectors are made at upload, so this is quick when you ask.
@@ -50,7 +78,11 @@ Built with LangChain, Qdrant, FastEmbed, RapidOCR, MCP, FastAPI, SQLite, React a
 
 ## Does the search work?
 
-I measured three search methods on questions about three NIST publications (139 pages). A result counts only if one of the eight passages sent to the model contains the exact supporting quote. The 40 original questions were used while choosing settings. The 22 new ones were written afterwards, as a fairer check.
+I measured four search methods on questions about three NIST publications (139 pages). A result counts only if one of the eight passages sent to the model contains the exact supporting quote. The 40 original questions were used while choosing settings. The 22 new ones were written afterwards, as a fairer check.
+
+![ColBERT found 48 of 62 passages in 0.25 seconds. MiniLM found 50 in 1.55 seconds.](docs/charts/tradeoff.svg)
+
+![Results split by exact codes and reworded questions](docs/charts/question-types.svg)
 
 | Search | Original (40) | New (22) | Time |
 |---|---|---|---|
@@ -66,7 +98,9 @@ What this showed:
 - Hybrid search without reranking did worse than meaning-only search on the new questions. Keywords help with codes, but can push good passages down when the wording differs. Reranking repairs that.
 - ColBERT isn't free: it roughly doubles the time to add a file.
 
-### What didn't help
+### Ideas I left out
+
+![Change in results for six ideas, from plus 2 to minus 8](docs/charts/ideas.svg)
 
 | Idea | Original, top 5 (40) | New, top 5 (22) |
 |---|---|---|

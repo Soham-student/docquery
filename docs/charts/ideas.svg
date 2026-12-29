@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 360" role="img" font-family="system-ui,-apple-system,'Segoe UI',sans-serif"><title>Six ideas I tested and left out</title><desc>Add titles and rerank 40: +2; Rerank 40 candidates, not 20: -1; Another search model (arctic-embed-s): -1; Add the document title to passages: -4; Blend reranker and search order: -6; Another reranker (jina-turbo): -8</desc><rect width="860" height="360" rx="8" fill="#ffffff"/><text x="28.0" y="40.0" font-size="20" fill="#17302f" font-weight="700" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Six ideas I tested and left out</text>
+<text x="28.0" y="64.0" font-size="14" fill="#4a625f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Change in questions whose passage was in the top 5, out of 62. Baseline: 47 with MiniLM.</text>
+<text x="28.0" y="107.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Add titles and rerank 40</text>
+<path fill="#008672" d="M690.0 92h72.0a4 4 0 0 1 4 4v12a4 4 0 0 1 -4 4h-72.0z"/>
+<text x="774.0" y="107.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">+2</text>
+<text x="28.0" y="143.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Rerank 40 candidates, not 20</text>
+<path fill="#c2571a" d="M690.0 128h-34.0a4 4 0 0 0 -4 4v12a4 4 0 0 0 4 4h34.0z"/>
+<text x="644.0" y="143.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">−1</text>
+<text x="28.0" y="179.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Another search model (arctic-embed-s)</text>
+<path fill="#c2571a" d="M690.0 164h-34.0a4 4 0 0 0 -4 4v12a4 4 0 0 0 4 4h34.0z"/>
+<text x="644.0" y="179.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">−1</text>
+<text x="28.0" y="215.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Add the document title to passages</text>
+<path fill="#c2571a" d="M690.0 200h-148.0a4 4 0 0 0 -4 4v12a4 4 0 0 0 4 4h148.0z"/>
+<text x="530.0" y="215.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">−4</text>
+<text x="28.0" y="251.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Blend reranker and search order</text>
+<path fill="#c2571a" d="M690.0 236h-224.0a4 4 0 0 0 -4 4v12a4 4 0 0 0 4 4h224.0z"/>
+<text x="454.0" y="251.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">−6</text>
+<text x="28.0" y="287.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">Another reranker (jina-turbo)</text>
+<path fill="#c2571a" d="M690.0 272h-300.0a4 4 0 0 0 -4 4v12a4 4 0 0 0 4 4h300.0z"/>
+<text x="378.0" y="287.0" font-size="14" fill="#17302f" font-weight="400" text-anchor="end" stroke="#fff" stroke-width="4" paint-order="stroke">−8</text>
+<line x1="690.0" y1="84.0" x2="690.0" y2="306.0" stroke="#4a625f"/>
+<text x="28.0" y="336.0" font-size="13" fill="#4a625f" font-weight="400" text-anchor="start" stroke="#fff" stroke-width="4" paint-order="stroke">The +2 gained nothing on the new questions and doubled the reranking time, so it was left out.</text></svg>
