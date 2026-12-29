@@ -9,9 +9,9 @@
   <img alt="Search runs locally" src="https://img.shields.io/badge/Search-runs_locally-008672">
 </p>
 
-[![An answer with its source open beside it](docs/screenshot.png)](docs/demo.mp4)
+![An answer with its source open beside it](docs/screenshot.png)
 
-<p align="center"><a href="docs/demo.mp4"><b>Watch the demo</b></a> (68 seconds, no sound) &nbsp;|&nbsp; <a href="SYSTEM_DESIGN.md"><b>System design</b></a> &nbsp;|&nbsp; <a href="#does-the-search-work"><b>Results</b></a></p>
+<p align="center"><a href="SYSTEM_DESIGN.md"><b>System design</b></a> &nbsp;|&nbsp; <a href="#does-the-search-work"><b>Results</b></a></p>
 
 ## What makes it different
 
