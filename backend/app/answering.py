@@ -59,7 +59,7 @@ def _connect(name: str, settings: Settings) -> BaseChatModel:
             f"No API key set. Add {field.upper()} to the .env file and restart."
         )
     return init_chat_model(
-        name, api_key=key, timeout=30, max_retries=1, max_tokens=4096
+        name, api_key=key, timeout=20, max_retries=1, max_tokens=4096
     )
 
 
@@ -136,12 +136,7 @@ def explain_error(error: Exception) -> str:
         return "The free API limit has been reached. Wait a minute, or until tomorrow if it persists."
     if "api key" in text or "api_key" in text or "401" in text or "403" in text:
         return "The answer model rejected the API key. Check it in the .env file."
-    if (
-        "503" in text
-        or "unavailable" in text
-        or "timed out" in text
-        or "timeout" in text
-    ):
+    if re.search(r"\b50[0-4]\b|unavailable|timed out|timeout|deadline|internal", text):
         return "The answer model is too busy right now. Try again in a minute."
     if "404" in text:
         return "The answer model wasn't found. Check LLM_MODEL in the .env file."

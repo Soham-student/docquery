@@ -263,7 +263,7 @@ def create_app(
                 written += text
                 yield event("token", text)
         except Exception as error:  # noqa: BLE001 - any provider error becomes a message
-            log.warning("Answering failed: %s", type(error).__name__)
+            log.warning("Answering failed: %s: %.300s", type(error).__name__, error)
             yield event("error", {"message": explain_error(error)})
             return
         used = [s for s in sources if s["number"] in cited]

@@ -81,3 +81,4 @@ def test_the_backup_is_used_only_when_it_has_a_key():
 def test_a_busy_model_is_explained():
     assert "busy" in explain_error(Exception("503 UNAVAILABLE high demand"))
     assert "busy" in explain_error(TimeoutError("The read operation timed out"))
+    assert "busy" in explain_error(Exception("504 DEADLINE_EXCEEDED"))
