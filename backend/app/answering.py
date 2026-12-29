@@ -4,7 +4,6 @@ import re
 import time
 from collections.abc import Iterable, Iterator, Sequence
 
-import httpx
 from langchain.chat_models import init_chat_model
 from langchain_core.documents import Document
 from langchain_core.language_models import BaseChatModel
@@ -65,6 +64,11 @@ def _connect(name: str, settings: Settings) -> BaseChatModel:
     )
 
 
+def _never_connected(error: Exception) -> bool:
+    # Gemini's client raises httpx2's ConnectError and Groq's may raise httpx's, so go by name.
+    return type(error).__name__ == "ConnectError"
+
+
 def stream_text(model: Runnable, messages: list) -> Iterator[str]:
     """Stream the reply, trying again if the connection fails before any of it arrives."""
     for wait in (1, 3, None):
@@ -74,8 +78,8 @@ def stream_text(model: Runnable, messages: list) -> Iterator[str]:
                 started = True
                 yield chunk.text
             return
-        except httpx.ConnectError:
-            if started or wait is None:
+        except Exception as error:
+            if started or wait is None or not _never_connected(error):
                 raise
             time.sleep(wait)
 
@@ -148,7 +152,7 @@ def check_citations(
 def explain_error(error: Exception) -> str:
     if isinstance(error, (MissingKey, DailyLimit)):
         return str(error)
-    if isinstance(error, httpx.ConnectError):
+    if _never_connected(error):
         return "DocQuery couldn't reach the answer model. Check your internet connection and try again."
     text = f"{getattr(error, 'status_code', '')} {error}".lower()
     if "429" in text or "resource_exhausted" in text or "rate limit" in text:

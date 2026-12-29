@@ -1,7 +1,8 @@
 import httpx
 import pytest
+from langchain.chat_models import init_chat_model
 from langchain_core.documents import Document
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.runnables import RunnableLambda
 
 from app.answering import (
@@ -124,3 +125,18 @@ def test_text_is_never_repeated(no_waiting):
     with pytest.raises(httpx.ConnectError):
         list(stream_text(model, []))
     assert model.tries == 1
+
+
+def test_the_real_client_is_tried_again(monkeypatch):
+    waits = []
+    monkeypatch.setattr("app.answering.time.sleep", waits.append)
+    nobody_listens = init_chat_model(
+        "google_genai:gemini-3.5-flash-lite",
+        api_key="x",
+        max_retries=1,
+        base_url="https://127.0.0.1:9",
+    )
+    with pytest.raises(Exception) as caught:
+        list(stream_text(nobody_listens, [HumanMessage("hi")]))
+    assert waits == [1, 3]
+    assert "internet connection" in explain_error(caught.value)
