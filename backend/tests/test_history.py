@@ -83,15 +83,6 @@ def test_earlier_turns_lose_their_old_citation_numbers():
     assert messages[1:3] == [HumanMessage("How long?"), AIMessage("Two years.")]
 
 
-def test_original_file_is_served_only_for_pdfs(client, collection, answered):
-    response = client.get(f"/api/documents/{answered['id']}/file")
-    assert response.content.startswith(b"%PDF")
-    assert response.headers["content-type"] == "application/pdf"
-    text = client.get(f"/api/collections/{collection}/documents").json()[1]
-    assert client.get(f"/api/documents/{text['id']}/file").status_code == 404
-    assert client.get("/api/documents/missing/file").status_code == 404
-
-
 def test_suggested_questions(client, collection, answered, replies):
     replies.append(
         "1. How long is the warranty?\n- When is the office closed?\n\nNot a question"

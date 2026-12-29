@@ -9,6 +9,7 @@ dependencies = [
     "langchain>=1.7.1",
     "langchain-google-genai>=4.6.1",
     "langchain-groq>=1.2.1",
+    "langchain-ollama>=1.2.0",
     "langchain-qdrant>=1.2.0",
     "langchain-text-splitters>=1.2.0",
     "opencv-python-headless>=5.1.0.95",

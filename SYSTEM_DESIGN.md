@@ -156,7 +156,8 @@ Deleting a file removes its record, passages, stored copy and any quoted text in
 | `DELETE /api/collections/{id}` | Delete a collection and everything in it |
 | `GET, POST /api/collections/{id}/documents` | List files with their status, or upload one |
 | `DELETE /api/documents/{id}` | Delete a file |
-| `GET /api/documents/{id}/file` | The original PDF, for highlighting |
+| `GET /api/documents` | Every file, across collections |
+| `GET /api/documents/{id}/file` | The original file. PDFs and text open in the browser, DOCX downloads |
 | `POST /api/collections/{id}/ask` | Ask a question. Replies with server-sent events |
 | `GET /api/collections/{id}/search?q=` | Passages only, with no model request |
 | `GET, DELETE /api/collections/{id}/exchanges` | Read or clear the chat |
@@ -196,6 +197,7 @@ The README lists six more ideas that were measured and left out.
 
 - **What leaves the computer:** the question, up to three earlier questions and answers, and eight passages. For suggested questions, eight sample passages. Free model plans may train on this.
 - **Prompt injection:** passages are labelled as untrusted, can't close their own label, and the model is told to ignore instructions in them. The model has no tools, so a successful attack could spoil an answer but not take an action.
+- **Opening originals:** text files are served as plain text only, so a web page hidden in one can't run.
 - **Uploads:** type and size limits, a cap on how far a DOCX may unpack, and generated names on disk.
 - **Network:** ports open only on `127.0.0.1`. **There are no logins, so it must not be put online as it is.**
 - **API key:** stays in `.env`, which git ignores, and is never sent to the browser.
@@ -205,7 +207,7 @@ The README lists six more ideas that were measured and left out.
 
 | Level | What it covers |
 |---|---|
-| 73 backend tests | Real search models and OCR with a stand-in answer model, so no key is needed |
+| Backend tests | Real search models and OCR with a stand-in answer model, so no key is needed |
 | Interface tests | Which sentence gets marked, and how sources are numbered |
 | MCP check | Starts the server and calls it as an AI app would |
 | Search quality gate | Fails if fewer than 46 of 62 passages are found |

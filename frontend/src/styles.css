@@ -237,13 +237,22 @@ dialog::backdrop { background: rgb(8 20 19 / 0.6); }
 .dialog-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .dialog-head h2 { padding-top: 0.4rem; font-size: 1.25rem; }
 .dialog-head .quiet, .files .quiet { margin-right: -1rem; }
+.files .quiet { padding-block: 0; }
 .pdf { max-height: calc(100dvh - 9rem); margin-top: 1rem; overflow-y: auto; border: 1px solid var(--line); background: #fff; }
 .pdf canvas { display: block; width: 100%; height: auto; }
 .files { margin-block: 0.75rem 1.25rem; }
 .files li { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 0.5rem 0; }
 .filename { display: block; overflow-wrap: anywhere; }
 .status { display: block; color: var(--muted); font-size: 0.9375rem; line-height: 1.4; }
-.dialog-body > .primary { width: 100%; }
+.files li div { flex: 1; min-width: 0; }
+.files a { color: inherit; font-weight: 600; }
+.group-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-top: 1.25rem; }
+.group-head h3 { font-size: 1.0625rem; }
+.dialog-body section + section { margin-top: 1.5rem; border-top: 1px solid var(--line); }
+.dialog-body section > .primary { width: 100%; }
+.find { width: 100%; margin-top: 0.75rem; padding: 0.5rem 0.7rem; border: 1px solid var(--muted); border-radius: 6px; background: none; }
+.previous { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 2.25rem; }
+.previous h3 { width: 100%; font-size: 1.0625rem; }
 .dialog-body .problem { margin-top: 0.75rem; border-radius: 6px; }
 details { margin-top: 1.25rem; }
 summary { color: var(--muted); cursor: pointer; }

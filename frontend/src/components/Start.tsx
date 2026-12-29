@@ -1,8 +1,16 @@
 import { Passage } from "./Passage";
 
-type Props = { reading: boolean; progress: string | null; onAdd: () => void };
+export type Previous = { id: string; name: string; count: number };
 
-export function Start({ reading, progress, onAdd }: Props) {
+type Props = {
+  reading: boolean;
+  progress: string | null;
+  previous: Previous[];
+  onAdd: () => void;
+  onSelect: (id: string) => void;
+};
+
+export function Start({ reading, progress, previous, onAdd, onSelect }: Props) {
   return (
     <main className="start">
       <div>
@@ -18,6 +26,16 @@ export function Start({ reading, progress, onAdd }: Props) {
             <button className="primary" onClick={onAdd}>Add files</button>
             <p className="note">Or drop them anywhere. PDF, DOCX, Markdown or TXT, up to 20 MB.</p>
           </>
+        )}
+        {previous.length > 0 && (
+          <section className="previous" aria-labelledby="previous-title">
+            <h3 id="previous-title">Your previous files</h3>
+            {previous.map((c) => (
+              <button key={c.id} onClick={() => onSelect(c.id)}>
+                {c.name} <span className="note">{c.count === 1 ? "1 file" : `${c.count} files`}</span>
+              </button>
+            ))}
+          </section>
         )}
       </div>
       <figure>

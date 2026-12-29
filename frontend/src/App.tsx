@@ -15,24 +15,27 @@ export type Exchange = {
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
+const LAST_USED = "docquery-collection";
+
 export function App() {
   const [collections, setCollections] = useState<Collection[] | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [files, setFiles] = useState<FileRecord[]>([]);
+  const [library, setLibrary] = useState<FileRecord[] | null>(null);
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const [showFiles, setShowFiles] = useState(false);
   const [adding, setAdding] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [isPrivate, setIsPrivate] = useState(false); // until known, show the cautious note
   const [problem, setProblem] = useState<string | null>(null);
   const running = useRef<AbortController | null>(null);
   const nextId = useRef(1);
   const picker = useRef<HTMLInputElement>(null);
+  const files = (library ?? []).filter((f) => f.collection_id === selectedId);
   const selected = collections?.find((c) => c.id === selectedId) ?? null;
 
   const select = useCallback((id: string | null) => {
     running.current?.abort();
     setSelectedId(id);
-    setFiles([]);
     setExchanges([]);
     setProblem(null);
   }, []);
@@ -41,7 +44,9 @@ export function App() {
     try {
       const loaded = await api.collections();
       setCollections(loaded);
-      setSelectedId((current) => current ?? loaded[0]?.id ?? null);
+      const last = localStorage.getItem(LAST_USED);
+      const reopened = loaded.find((c) => c.id === last) ?? loaded[0];
+      setSelectedId((current) => current ?? reopened?.id ?? null);
       setProblem(null);
     } catch (error) {
       setProblem(message(error));
@@ -49,16 +54,20 @@ export function App() {
   }, []);
 
   useEffect(() => void loadCollections(), [loadCollections]);
+  useEffect(() => void api.isPrivate().then(setIsPrivate, () => {}), []);
+
+  useEffect(() => {
+    if (selectedId) localStorage.setItem(LAST_USED, selectedId);
+  }, [selectedId]);
 
   // Load the files, and keep checking while any are still being read.
   const [refresh, setRefresh] = useState(0);
-  const reading = files.some((f) => f.status === "indexing");
+  const reading = (library ?? []).some((f) => f.status === "indexing");
   useEffect(() => {
-    if (!selectedId) return;
     let current = true;
     const load = () =>
-      api.files(selectedId).then(
-        (loaded) => current && setFiles(loaded),
+      api.library().then(
+        (loaded) => current && setLibrary(loaded),
         (error) => current && setProblem(message(error)),
       );
     void load();
@@ -67,7 +76,7 @@ export function App() {
       current = false;
       clearInterval(timer);
     };
-  }, [selectedId, reading, refresh]);
+  }, [reading, refresh]);
 
   // Bring back the saved conversation, keeping anything asked while it loads.
   useEffect(() => {
@@ -116,6 +125,7 @@ export function App() {
       await api.deleteCollection(collection.id);
       const rest = (collections ?? []).filter((c) => c.id !== collection.id);
       setCollections(rest);
+      setRefresh((n) => n + 1);
       select(rest[0]?.id ?? null);
       setShowFiles(false);
     } catch (error) {
@@ -224,12 +234,17 @@ export function App() {
         onClear={exchanges.length ? clearChat : null}
       />
       {!showFiles && banner}
-      {collections && (
+      {collections && library && (
         <Chat
           key={selectedId}
           files={files}
+          previous={collections
+            .map((c) => ({ ...c, count: library.filter((f) => f.collection_id === c.id).length }))
+            .filter((c) => c.id !== selectedId && c.count > 0)}
+          onSelect={select}
           exchanges={exchanges}
           adding={adding}
+          isPrivate={isPrivate}
           onAdd={() => picker.current?.click()}
           onAsk={submit}
           onSuggest={() => api.suggest(selectedId!)}
@@ -237,14 +252,20 @@ export function App() {
         />
       )}
       <p className="privacy">
-        Your question and the matching passages go to an online AI model, which may train on them.
-        Don't add private files.
+        {isPrivate
+          ? "Private mode: files, questions and answers stay on this computer."
+          : "Your question and the matching passages go to an online AI model, which may train on them. Don't add private files."}
       </p>
       {showFiles && selected && (
         <FilesDialog
           key={`files-${selected.id}`}
-          collection={selected}
-          files={files}
+          collections={collections ?? []}
+          current={selected}
+          library={library ?? []}
+          onSelect={(id) => {
+            select(id);
+            setShowFiles(false);
+          }}
           adding={adding}
           problem={banner}
           onAdd={() => picker.current?.click()}

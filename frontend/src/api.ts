@@ -2,6 +2,8 @@ export type Collection = { id: string; name: string };
 
 export type FileRecord = {
   id: string;
+  collection_id: string;
+  created_at: string;
   filename: string;
   status: "indexing" | "ready" | "failed";
   error: string | null;
@@ -24,6 +26,8 @@ type AskEvent =
   | { name: "token"; data: string }
   | { name: "done"; data: { cited: number[] } }
   | { name: "error"; data: { message: string } };
+
+export const fileUrl = (id: string) => `/api/documents/${id}/file`;
 
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
@@ -51,12 +55,12 @@ const postJson = (body: unknown): RequestInit => ({
 });
 
 export const api = {
+  isPrivate: async (): Promise<boolean> => (await (await request("/health")).json()).private === true,
   collections: async (): Promise<Collection[]> => (await request("/collections")).json(),
   createCollection: async (name: string): Promise<Collection> =>
     (await request("/collections", postJson({ name }))).json(),
   deleteCollection: (id: string) => request(`/collections/${id}`, { method: "DELETE" }),
-  files: async (collectionId: string): Promise<FileRecord[]> =>
-    (await request(`/collections/${collectionId}/documents`)).json(),
+  library: async (): Promise<FileRecord[]> => (await request("/documents")).json(),
   upload: (collectionId: string, file: File) => {
     const body = new FormData();
     body.append("file", file);

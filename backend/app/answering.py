@@ -37,10 +37,11 @@ KEY_NAMES = {"google_genai": "google_api_key", "groq": "groq_api_key"}
 
 def make_model(settings: Settings) -> Runnable:
     main = _connect(settings.llm_model, settings)
+    backup = settings.backup_model
+    if settings.private and not backup.startswith("ollama:"):
+        backup = ""  # Private mode must never send anything to a cloud model.
     try:
-        backups = (
-            [_connect(settings.backup_model, settings)] if settings.backup_model else []
-        )
+        backups = [_connect(backup, settings)] if backup else []
     except MissingKey:
         backups = []
     return with_backup(main, backups)
@@ -52,9 +53,20 @@ def with_backup(main: Runnable, backups: list[Runnable]) -> Runnable:
 
 
 def _connect(name: str, settings: Settings) -> BaseChatModel:
+    if name.startswith("ollama:"):
+        return init_chat_model(
+            name,
+            base_url=settings.ollama_url,
+            temperature=0,
+            reasoning=False,
+            num_ctx=6144,
+            num_predict=500,
+            # A laptop can take a minute just to read the passages.
+            client_kwargs={"timeout": 300},
+        )
     field = KEY_NAMES.get(name.split(":", 1)[0])
     if field is None:
-        raise MissingKey("LLM_MODEL must start with google_genai: or groq:")
+        raise MissingKey("LLM_MODEL must start with google_genai:, groq: or ollama:")
     if not (key := getattr(settings, field)):
         raise MissingKey(
             f"No API key set. Add {field.upper()} to the .env file and restart."
@@ -149,9 +161,18 @@ def check_citations(
         yield held
 
 
-def explain_error(error: Exception) -> str:
+def explain_error(error: Exception, settings: Settings | None = None) -> str:
     if isinstance(error, (MissingKey, DailyLimit)):
         return str(error)
+    if settings and settings.private:
+        if _never_connected(error):
+            return "Ollama isn't running, so the local model can't answer. Start it and try again."
+        if "not found" in str(error):
+            model = settings.llm_model.removeprefix("ollama:")
+            return f"The local model {model} isn't here yet. The README shows how to download it."
+        return (
+            "The local model couldn't finish. It may have run out of memory. Try again."
+        )
     if _never_connected(error):
         return "DocQuery couldn't reach the answer model. Check your internet connection and try again."
     text = f"{getattr(error, 'status_code', '')} {error}".lower()

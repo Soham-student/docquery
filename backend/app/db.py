@@ -108,6 +108,9 @@ class Database:
             collection_id,
         )
 
+    def all_documents(self) -> list[dict]:
+        return self._all("SELECT * FROM documents ORDER BY created_at, rowid")
+
     def document(self, document_id: str) -> dict | None:
         return next(
             iter(self._all("SELECT * FROM documents WHERE id = ?", document_id)), None

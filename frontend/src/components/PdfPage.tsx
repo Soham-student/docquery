@@ -1,5 +1,6 @@
 import { getDocument, GlobalWorkerOptions, Util } from "pdfjs-dist";
 import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import { fileUrl } from "../api";
 import { useEffect, useRef, useState } from "react";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
@@ -38,7 +39,7 @@ export function PdfPage({ documentId, page, passage }: Props) {
 
   useEffect(() => {
     let current = true;
-    const loading = getDocument({ url: `/api/documents/${documentId}/file` });
+    const loading = getDocument({ url: fileUrl(documentId) });
     (async () => {
       const pdfPage = await (await loading.promise).getPage(page);
       const target = canvas.current;

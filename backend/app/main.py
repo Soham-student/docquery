@@ -102,7 +102,8 @@ def create_app(
 
     def ask_model() -> Runnable:
         model = model_factory()
-        if not db.use_request(settings.daily_requests):
+        # The limit guards against cloud costs, and a local model has none.
+        if not settings.private and not db.use_request(settings.daily_requests):
             raise DailyLimit(
                 f"DocQuery's own daily limit of {settings.daily_requests} requests is used up. "
                 "It resets at midnight UTC. Change it with DAILY_REQUESTS in the .env file."
@@ -129,6 +130,7 @@ def create_app(
         return {
             "status": "ok",
             "model": settings.llm_model,
+            "private": settings.private,
             "search_mode": settings.search_mode,
         }
 
@@ -190,18 +192,23 @@ def create_app(
         index.delete_document(document_id)
         stored_file(document).unlink(missing_ok=True)
 
+    @app.get("/api/documents")
+    def list_all_documents():
+        return db.all_documents()
+
     @app.get("/api/documents/{document_id}/file")
     def original_file(document_id: str):
         document = db.document(document_id)
-        if (
-            not document
-            or not (path := stored_file(document)).exists()
-            or path.suffix != ".pdf"
-        ):
-            raise HTTPException(404, "That PDF no longer exists.")
+        if not document or not (path := stored_file(document)).exists():
+            raise HTTPException(404, "That file no longer exists.")
+        # Browsers can show PDFs and plain text. Text is never served as anything they would run.
+        shown = {".pdf": "application/pdf", ".txt": "text/plain", ".md": "text/plain"}
+        media_type = shown.get(path.suffix)
         return FileResponse(
             path,
-            media_type="application/pdf",
+            filename=document["filename"],
+            media_type=media_type or "application/octet-stream",
+            content_disposition_type="inline" if media_type else "attachment",
             headers={"X-Content-Type-Options": "nosniff"},
         )
 
@@ -231,7 +238,7 @@ def create_app(
                 "".join(stream_text(ask_model(), suggestion_messages(passages)))
             )
         except Exception as error:
-            raise HTTPException(502, explain_error(error)) from error
+            raise HTTPException(502, explain_error(error, settings)) from error
 
     def answer(collection_id: str, question: str) -> Iterator[str]:
         earlier = [
@@ -267,7 +274,7 @@ def create_app(
                 yield event("token", text)
         except Exception as error:  # noqa: BLE001 - any provider error becomes a message
             log.warning("Answering failed: %s: %.300s", type(error).__name__, error)
-            yield event("error", {"message": explain_error(error)})
+            yield event("error", {"message": explain_error(error, settings)})
             return
         used = [s for s in sources if s["number"] in cited]
         db.add_exchange(collection_id, question, written, used)

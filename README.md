@@ -23,7 +23,7 @@
 | **Built to say "I couldn't find that"** | In a ten-question check, it refused all three questions the files couldn't answer. |
 | **Works with other AI apps** | A read-only MCP server lets apps like Claude search your files. |
 
-Upload PDF (including scans), DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, and for PDFs, see it highlighted on the page. Your conversation is saved, and answers can be copied with their sources. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
+Upload PDF (including scans), DOCX, Markdown or TXT files, ask a question, and get an answer with numbered citations. Select a citation to read the exact passage, and for PDFs, see it highlighted on the page. Your conversation is saved, answers can be copied with their sources, and every file you've added can be found and opened again. If the files don't contain the answer, DocQuery is told to say so instead of guessing.
 
 Search runs on your computer. Only your question and the best-matching passages go to a cloud model (Gemini or Groq, both with free plans).
 

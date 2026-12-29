@@ -9,9 +9,9 @@ const NOT_FOUND = "I couldn't find that in these files.";
 /** Wide enough for the sources to sit beside the answer. Matches the breakpoint in styles.css. */
 const BESIDE = "(min-width: 64rem)";
 
-type Props = { exchange: Exchange; latest: boolean; fileCount: number };
+type Props = { exchange: Exchange; latest: boolean; isPrivate: boolean; fileCount: number };
 
-export function Answer({ exchange, latest, fileCount }: Props) {
+export function Answer({ exchange, latest, isPrivate, fileCount }: Props) {
   const { state, error } = exchange;
   const { text: answer, cited } = inReadingOrder(exchange.answer, exchange.sources);
   const [open, setOpen] = useState<number | null>(null);
@@ -33,7 +33,12 @@ export function Answer({ exchange, latest, fileCount }: Props) {
       {state === "searching" && (
         <p className="working">Searching {fileCount === 1 ? "1 file" : `${fileCount} files`}</p>
       )}
-      {state === "writing" && !answer && <p className="working">Writing the answer</p>}
+      {state === "writing" && !answer && (
+        <>
+          <p className="working">Writing the answer</p>
+          {isPrivate && <p className="note">Your computer is doing the work, so this can take a minute.</p>}
+        </>
+      )}
       {answer && (
         <p className="answer">
           {parts.map((part, i) => {

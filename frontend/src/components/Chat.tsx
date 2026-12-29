@@ -2,19 +2,23 @@ import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 
 import type { FileRecord } from "../api";
 import type { Exchange } from "../App";
 import { Answer } from "./Answer";
-import { Start } from "./Start";
+import { Start, type Previous } from "./Start";
 
 type Props = {
   files: FileRecord[];
+  previous: Previous[];
+  onSelect: (id: string) => void;
   exchanges: Exchange[];
   adding: boolean;
+  isPrivate: boolean;
   onAdd: () => void;
   onAsk: (question: string) => void;
   onStop: () => void;
   onSuggest: () => Promise<string[]>;
 };
 
-export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest }: Props) {
+export function Chat(props: Props) {
+  const { files, previous, onSelect, exchanges, adding, isPrivate, onAdd, onAsk, onStop, onSuggest } = props;
   const [question, setQuestion] = useState("");
   const thread = useRef<HTMLDivElement>(null);
   const last = exchanges.at(-1);
@@ -46,7 +50,15 @@ export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest
 
   if (!ready && !exchanges.length) {
     const progress = files.find((f) => f.progress)?.progress ?? null;
-    return <Start reading={reading} progress={progress} onAdd={onAdd} />;
+    return (
+      <Start
+        reading={reading}
+        progress={progress}
+        previous={previous}
+        onAdd={onAdd}
+        onSelect={onSelect}
+      />
+    );
   }
 
   return (
@@ -58,6 +70,7 @@ export function Chat({ files, exchanges, adding, onAdd, onAsk, onStop, onSuggest
             key={exchange.id}
             exchange={exchange}
             latest={exchange === last}
+            isPrivate={isPrivate}
             fileCount={files.filter((f) => f.status === "ready").length}
           />
         ))}

@@ -2,7 +2,7 @@
 
     uv run python -m eval.run_answers
 
-Uses about 10 requests of your API quota. Finished answers are kept in
+Uses about 10 requests of your API quota, or none with LLM_MODEL=ollama:... Finished answers are kept in
 data/answers.json and not asked again; delete that file to start over.
 """
 
@@ -44,6 +44,7 @@ def main() -> None:
         if key not in saved:
             passages = index.search("eval", question, settings.search_mode)
             cited: set[int] = set()
+            start = time.perf_counter()
             try:
                 stream = (
                     chunk.text
@@ -52,10 +53,11 @@ def main() -> None:
                 answer = "".join(check_citations(stream, len(passages), cited))
             except Exception as error:
                 raise SystemExit(
-                    f"{explain_error(error)}\n{type(error).__name__}"
+                    f"{explain_error(error, settings)}\n{type(error).__name__}"
                 ) from error
             saved[key] = {
                 "answer": answer,
+                "seconds": round(time.perf_counter() - start, 1),
                 "sources": {
                     n: f"{p.metadata['filename']} p.{p.metadata['page']}: {p.page_content}"
                     for n, p in enumerate(passages, 1)
@@ -63,10 +65,13 @@ def main() -> None:
                 },
             }
             OUTPUT.write_text(json.dumps(saved, indent=2, ensure_ascii=False), "utf-8")
-            time.sleep(PAUSE_SECONDS)
+            if not settings.private:
+                time.sleep(PAUSE_SECONDS)
         refused = NOT_FOUND in saved[key]["answer"]
         verdict = "ok" if refused == (question in UNANSWERABLE) else "CHECK"
-        print(f"\n[{verdict}] {question}\n{saved[key]['answer']}")
+        print(
+            f"\n[{verdict}, {saved[key].get('seconds')} s] {question}\n{saved[key]['answer']}"
+        )
 
 
 if __name__ == "__main__":
